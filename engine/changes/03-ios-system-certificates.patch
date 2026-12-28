@@ -1,0 +1,59 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: mohit <mohitgujjar2121@gmail.com>
+Date: Mon, 28 Dec 2026 15:48:53 +0530
+Subject: [PATCH] src,crypto: use the certificates of the phone on iOS
+
+On a Mac, Node.js looks up what the user and the administrator decided
+about a certificate. Apps on iOS cannot see that, and the functions for
+it do not exist there. Leave that part to macOS, and let iOS itself
+judge each certificate.
+---
+ src/crypto/crypto_context.cc | 14 ++++++++++++++
+ 1 file changed, 14 insertions(+)
+
+diff --git a/src/crypto/crypto_context.cc b/src/crypto/crypto_context.cc
+index b4a8a04975..592d0a3e71 100644
+--- a/src/crypto/crypto_context.cc
++++ b/src/crypto/crypto_context.cc
+@@ -336,6 +336,7 @@ bool isSelfIssued(X509* cert) {
+ #ifdef __APPLE__
+ TrustStatus IsTrustDictionaryTrustedForPolicy(CFDictionaryRef trust_dict,
+                                               bool is_self_issued) {
++#if TARGET_OS_OSX  // mobile: not called on iOS, and does not compile there
+   // Trust settings may be scoped to a single application
+   // skip as this is not supported
+   if (CFDictionaryContainsKey(trust_dict, kSecTrustSettingsApplication)) {
+@@ -427,6 +428,9 @@ TrustStatus IsTrustDictionaryTrustedForPolicy(CFDictionaryRef trust_dict,
+   return (trust_settings_result == kSecTrustSettingsResultTrustAsRoot)
+              ? TrustStatus::TRUSTED
+              : TrustStatus::UNSPECIFIED;
++#else
++  return TrustStatus::UNSPECIFIED;
++#endif  // TARGET_OS_OSX
+ }
+ 
+ TrustStatus IsTrustSettingsTrustedForPolicy(CFArrayRef trust_settings,
+@@ -498,6 +502,7 @@ bool IsCertificateTrustedForPolicy(X509* cert, SecCertificateRef ref) {
+   bool trust_evaluated = false;
+   bool is_self_issued = isSelfIssued(cert);
+ 
++#if TARGET_OS_OSX  // mobile: iOS does not tell apps what the user trusts
+   // Evaluate user trust domain, then admin. User settings can override
+   // admin (and both override the system domain, but we don't check that).
+   for (const auto& trust_domain :
+@@ -536,6 +541,15 @@ bool IsCertificateTrustedForPolicy(X509* cert, SecCertificateRef ref) {
+       CFRelease(trust_settings);
+     }
+   }
++#else
++  // mobile: so ask iOS whether it trusts this certificate as it is.
++  if (!trust_evaluated) {
++    bool result = IsCertificateTrustValid(ref);
++    if (result) {
++      return true;
++    }
++  }
++#endif
+   return false;
+ }
+ 

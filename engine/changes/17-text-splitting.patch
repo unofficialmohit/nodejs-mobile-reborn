@@ -1,0 +1,45 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: mohit <mohitgujjar2121@gmail.com>
+Date: Mon, 28 Dec 2026 17:43:08 +0530
+Subject: [PATCH] tools: keep the rules for splitting text
+
+Without the full language data, Node.js lacks the rules that Intl.Segmenter
+needs to find characters, words and sentences. V8 does not check for that: it uses
+a null pointer, and on a phone the whole app would close. Keep the rules.
+They are the same for all languages and add 3.9 MB, 2.4 MB compressed.
+---
+ tools/icu/icu_small.json | 7 +++----
+ 1 file changed, 3 insertions(+), 4 deletions(-)
+
+diff --git a/tools/icu/icu_small.json b/tools/icu/icu_small.json
+index 712998f2ad..2a29a62107 100644
+--- a/tools/icu/icu_small.json
++++ b/tools/icu/icu_small.json
+@@ -16,7 +16,7 @@
+   },
+   "trees": {
+     "ROOT": "locales",
+-    "brkitr": "none",
++    "brkitr": "leavealone",
+     "coll": "locales",
+     "curr": "locales",
+     "lang": "none",
+@@ -26,8 +26,8 @@
+     "converters": "none",
+     "stringprep": "locales",
+     "translit": "locales",
+-    "brkfiles": "none",
+-    "brkdict": "none",
++    "brkfiles": "leavealone",
++    "brkdict": "leavealone",
+     "confusables": "none",
+     "unit": "locales"
+   },
+@@ -35,7 +35,6 @@
+     "cnvalias.icu",
+     "postalCodeData.res",
+     "genderList.res",
+-    "brkitr/root.res",
+     "unames.icu"
+   ],
+   "keep": [

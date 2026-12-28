@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- The App Store refuses apps with a framework that uses these system calls
+     without saying why. Node.js needs them for fs.stat(), for timers and
+     performance.now(), and for fs.statfs(). -->
+<plist version="1.0">
+<dict>
+  <key>NSPrivacyTracking</key><false/>
+  <key>NSPrivacyTrackingDomains</key><array/>
+  <key>NSPrivacyCollectedDataTypes</key><array/>
+  <key>NSPrivacyAccessedAPITypes</key>
+  <array>
+    <dict>
+      <key>NSPrivacyAccessedAPIType</key><string>NSPrivacyAccessedAPICategoryFileTimestamp</string>
+      <!-- Files inside the app's container, and a wrapper the app calls. -->
+      <key>NSPrivacyAccessedAPITypeReasons</key><array><string>C617.1</string><string>0A2A.1</string></array>
+    </dict>
+    <dict>
+      <key>NSPrivacyAccessedAPIType</key><string>NSPrivacyAccessedAPICategorySystemBootTime</string>
+      <!-- Measuring elapsed time and running timers. -->
+      <key>NSPrivacyAccessedAPITypeReasons</key><array><string>35F9.1</string></array>
+    </dict>
+    <dict>
+      <key>NSPrivacyAccessedAPIType</key><string>NSPrivacyAccessedAPICategoryDiskSpace</string>
+      <!-- Checking for enough space before writing files. -->
+      <key>NSPrivacyAccessedAPITypeReasons</key><array><string>E174.1</string></array>
+    </dict>
+  </array>
+</dict>
+</plist>

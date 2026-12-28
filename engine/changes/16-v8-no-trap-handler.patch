@@ -1,0 +1,33 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: mohit <mohitgujjar2121@gmail.com>
+Date: Mon, 28 Dec 2026 15:53:14 +0530
+Subject: [PATCH] deps,v8: no signal handler for WebAssembly
+
+V8 catches out-of-bounds WebAssembly accesses with a SIGSEGV handler.
+Android's own crash handling makes that unsafe, by V8's own comment, and
+iOS runs jitless. It has to be off for the build machine as well, since
+mksnapshot runs there but is configured for the phone.
+---
+ deps/v8/src/trap-handler/trap-handler.h | 8 +++++++-
+ 1 file changed, 7 insertions(+), 1 deletion(-)
+
+diff --git a/deps/v8/src/trap-handler/trap-handler.h b/deps/v8/src/trap-handler/trap-handler.h
+index 16215ece14..ef1685c208 100644
+--- a/deps/v8/src/trap-handler/trap-handler.h
++++ b/deps/v8/src/trap-handler/trap-handler.h
+@@ -15,8 +15,14 @@
+ 
+ namespace v8::internal::trap_handler {
+ 
++// mobile: always off. It installs a SIGSEGV handler, which is unsafe under
++// Android's own signal handling and pointless on iOS, where V8 runs jitless. The
++// x64 build machine must agree, or mksnapshot expects a simulator handler that
++// is not compiled for a mobile target.
++#if 1
++#define V8_TRAP_HANDLER_SUPPORTED false
+ // X64 on Linux, Windows, MacOS, FreeBSD.
+-#if V8_HOST_ARCH_X64 && V8_TARGET_ARCH_X64 &&                        \
++#elif V8_HOST_ARCH_X64 && V8_TARGET_ARCH_X64 &&                        \
+     ((V8_OS_LINUX && !V8_OS_ANDROID) || V8_OS_WIN || V8_OS_DARWIN || \
+      V8_OS_FREEBSD)
+ #define V8_TRAP_HANDLER_SUPPORTED true

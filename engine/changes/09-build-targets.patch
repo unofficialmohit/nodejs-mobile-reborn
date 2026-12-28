@@ -1,0 +1,93 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: mohit <mohitgujjar2121@gmail.com>
+Date: Mon, 28 Dec 2026 10:49:23 +0530
+Subject: [PATCH] build: what goes into the library for a phone
+
+Define NODE_MOBILE, by which the other patches recognize a phone. Leave
+out cctest and openssl-cli, two programs that are not part of a library.
+Add the Apple frameworks that know which certificates the phone trusts,
+and polywasm, which stands in for WebAssembly on iOS.
+---
+ node.gyp  |  9 +++++++--
+ node.gypi | 19 ++++++++++++++++---
+ 2 files changed, 23 insertions(+), 5 deletions(-)
+
+diff --git a/node.gyp b/node.gyp
+index 77fd3a15d7..f10f2926e3 100644
+--- a/node.gyp
++++ b/node.gyp
+@@ -78,6 +78,9 @@
+       'deps/acorn/acorn/dist/acorn.js',
+       'deps/acorn/acorn-walk/dist/walk.js',
+       'deps/minimatch/index.js',
++      # mobile: runs WebAssembly as JavaScript on iOS, where V8 cannot.
++      # pre_execution.js loads it on first use.
++      'deps/polywasm/polywasm.js',
+       '<@(node_builtin_shareable_builtins)',
+     ],
+     'node_sources': [
+@@ -1521,7 +1524,8 @@
+           'ldflags': [ '-I<(SHARED_INTERMEDIATE_DIR)' ]
+         }],
+         # Skip cctest while building shared lib node for Windows
+-        [ 'OS=="win" and node_shared=="true"', {
++        # mobile: or for Android
++        [ 'OS in ("win", "android") and node_shared=="true"', {
+           'type': 'none',
+         }],
+         [ 'node_shared=="true"', {
+@@ -1682,7 +1686,8 @@
+         [ 'node_shared_libuv=="false"', {
+           'dependencies': [ 'deps/uv/uv.gyp:libuv#host' ],
+         }],
+-        [ 'OS in "linux mac openharmony"', {
++        # mobile: iOS as well
++        [ 'OS in "linux mac ios openharmony"', {
+           'defines': ['NODE_JS2C_USE_STRING_LITERALS'],
+         }],
+         [ 'debug_node=="true"', {
+diff --git a/node.gypi b/node.gypi
+index 78cc0a6e21..6181bc5694 100644
+--- a/node.gypi
++++ b/node.gypi
+@@ -285,6 +285,10 @@
+         'NODE_PLATFORM="darwin"',
+       ],
+     }],
++    # mobile: Node.js asks these two which certificates the phone trusts
++    [ 'OS=="ios"', {
++      'libraries': [ '-framework CoreFoundation -framework Security' ],
++    }],
+     [ 'OS=="freebsd"', {
+       'libraries': [
+         '-lutil',
+@@ -415,11 +419,15 @@
+           'defines': [ 'OPENSSL_API_COMPAT=0x10100000L', ],
+           'dependencies': [
+             './deps/openssl/openssl.gyp:openssl',
+-
+-            # For tests
+-            './deps/openssl/openssl.gyp:openssl-cli',
+           ],
+           'conditions': [
++            [ 'OS not in "ios android"', {
++              'dependencies': [
++                # mobile: a command-line program that no app can use
++                # For tests
++                './deps/openssl/openssl.gyp:openssl-cli',
++              ],
++            }],
+             # -force_load or --whole-archive are not applicable for
+             # the static library
+             [ 'force_load=="true"', {
+@@ -493,5 +501,10 @@
+         }],
+       ],
+     }],
++    [ 'OS=="android" or OS=="ios"', {
++      'defines': [
++        'NODE_MOBILE',
++      ],
++    }],
+   ],
+ }

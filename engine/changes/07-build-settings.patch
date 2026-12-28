@@ -1,0 +1,105 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: mohit <mohitgujjar2121@gmail.com>
+Date: Mon, 28 Dec 2026 09:50:18 +0530
+Subject: [PATCH] build: compiler settings for iOS and Android
+
+Node.js has no settings for iOS. These are its settings for macOS, with
+the iOS SDK for everything that ends up on the phone. The tools that run
+during the build are still compiled for the Mac. iOS 16.5 is the oldest
+version because its C++ library is as new as that of macOS 13.5, the
+oldest one that Node.js supports.
+
+On Android, the library gets an id that crash reports can refer to, and
+code that nothing uses is left out.
+---
+ common.gypi | 63 ++++++++++++++++++++++++++++++++++++++++++++++++++++-
+ 1 file changed, 62 insertions(+), 1 deletion(-)
+
+diff --git a/common.gypi b/common.gypi
+index 87281135b6..95c105e001 100644
+--- a/common.gypi
++++ b/common.gypi
+@@ -117,7 +117,7 @@
+         'obj_dir%': '<(PRODUCT_DIR)/obj.target',
+         'v8_base': '<(PRODUCT_DIR)/obj.target/tools/v8_gypfiles/libv8_snapshot.a',
+       }],
+-      ['OS=="mac"', {
++      ['OS=="mac" or OS == "ios"', {
+         'obj_dir%': '<(PRODUCT_DIR)/obj.target',
+         'v8_base': '<(PRODUCT_DIR)/libv8_snapshot.a',
+       }],
+@@ -225,6 +225,12 @@
+               }],
+             ],
+           }],
++          ['OS=="android"', {
++            # mobile: a build-id lets crash reporters match the stripped
++            # library to its symbols; gc-sections drops unreferenced code.
++            'cflags': [ '-ffunction-sections', '-fdata-sections' ],
++            'ldflags': [ '-Wl,--build-id=sha1', '-Wl,--gc-sections' ],
++          }],
+           ['OS=="solaris"', {
+             # pull in V8's postmortem metadata
+             'ldflags': [ '-Wl,-z,allextract' ]
+@@ -826,6 +832,61 @@
+           }],
+         ],
+       }],
++      ['OS=="ios"', {
++        # mobile: the mac block above, with the iOS SDK for the target
++        # toolset and the macOS SDK for tools that run during the build.
++        'variables': { 'iossim%': 'false' },
++        'defines': ['_DARWIN_USE_64_BIT_INODE=1'],
++        'xcode_settings': {
++          'ALWAYS_SEARCH_USER_PATHS': 'NO',
++          'GCC_CW_ASM_SYNTAX': 'NO',                # No -fasm-blocks
++          'GCC_DYNAMIC_NO_PIC': 'NO',               # No -mdynamic-no-pic
++                                                    # (Equivalent to -fPIC)
++          'GCC_ENABLE_CPP_EXCEPTIONS': 'NO',        # -fno-exceptions
++          'GCC_ENABLE_CPP_RTTI': 'NO',              # -fno-rtti
++          'GCC_ENABLE_PASCAL_STRINGS': 'NO',        # No -mpascal-strings
++          'GCC_STRICT_ALIASING': 'NO',              # -fno-strict-aliasing
++          'PREBINDING': 'NO',                       # No -Wl,-prebind
++          'USE_HEADERMAP': 'NO',
++          'ARCHS': ['arm64'],
++          'GCC_GENERATE_DEBUGGING_SYMBOLS': 'NO',
++          'GCC_VERSION': 'com.apple.compilers.llvm.clang.1_0',
++          'CLANG_CXX_LANGUAGE_STANDARD': 'gnu++20',  # -std=gnu++20
++          'CLANG_CXX_LIBRARY': 'libc++',
++          'WARNING_CFLAGS': [
++            '-Wall',
++            '-Wendif-labels',
++            '-W',
++            '-Wno-unused-parameter',
++          ],
++        },
++        'target_conditions': [
++          ['_toolset=="host"', {
++            'xcode_settings': {
++              'SDKROOT': 'macosx',
++              'MACOSX_DEPLOYMENT_TARGET': '13.5',
++            },
++          }, {
++            'xcode_settings': {
++              # The iOS release whose C++ library matches macOS 13.5, which is
++              # what upstream builds and tests against.
++              'IPHONEOS_DEPLOYMENT_TARGET': '16.5',
++            },
++            'conditions': [
++              ['iossim=="true"', {
++                'xcode_settings': { 'SDKROOT': 'iphonesimulator' },
++              }, {
++                'xcode_settings': { 'SDKROOT': 'iphoneos' },
++              }],
++            ],
++          }],
++          ['_type!="static_library"', {
++            'xcode_settings': {
++              'OTHER_LDFLAGS': [ '-Wl,-search_paths_first' ],
++            },
++          }],
++        ],
++      }],
+       ['OS=="freebsd"', {
+         'ldflags': [
+           '-Wl,--export-dynamic',

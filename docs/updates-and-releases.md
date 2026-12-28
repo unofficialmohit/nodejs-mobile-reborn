@@ -1,0 +1,121 @@
+# How updates work
+
+## First-time setup
+
+1. Create a public repository named `node-js-mobile-reborn` on GitHub and push this project to its `main` branch. It has to be public for apps to download releases without signing in, and GitHub's build machines are free for public repositories.
+2. That is all. The first push starts the **Release** workflow, which builds and publishes the version in `VERSION`.
+
+No secrets are needed. If `main` is protected, allow GitHub Actions to push to it, because each release updates it.
+
+## What happens when Node.js releases a new LTS version
+
+Every six hours, [release.yml](../.github/workflows/release.yml):
+
+1. Reads the list of releases on nodejs.org and takes the highest LTS version. If that is newer than `engine/node-version.txt`, it goes on. The tag must also exist in `nodejs/node` on GitHub, which is where the source comes from.
+2. Raises the minor version: 1.0.0 becomes 1.1.0. A version that was already released is never used again.
+3. Moves the patches to the new source, on a branch named `release/1.1.0`.
+4. Builds Node.js for every platform. On an emulator and a simulator, it runs over 100 tests in an app and more than 7,500 tests of Node.js itself.
+5. Publishes the release `1.1.0` with all files, then updates `main`.
+
+Nothing is published unless every step before it worked. Old releases stay as they are, and an app that names an exact version notices nothing.
+
+To follow another version, or to run it at once, open **Actions > Release > Run workflow**. The field takes a version such as `v26.16.0`.
+
+## When an update fails
+
+The workflow opens an issue labelled `release-failed`, with a link to the log. While the issue is open, the schedule leaves that Node.js version alone. A newer one gets its own attempt.
+
+**A passing problem**, such as a download that broke off: choose **Re-run failed jobs** on the run. Finished builds are kept.
+
+**A patch no longer fits.** The log names the patch and the files. On your computer:
+
+```sh
+tools/engine/update-node.sh v26.16.0        # stops at the same patch
+# edit the files it names, in build/node-source/
+git -C build/node-source add -u && git -C build/node-source am --continue
+ANY_HASH=1 tools/engine/apply-changes.sh
+tools/engine/save-changes.py build/node-source
+git add -A && git commit -m "Update Node.js to v26.16.0" && git push
+```
+
+Repeat the middle steps if another patch conflicts. The push changes `VERSION`, and that starts the release. If Node.js now contains the change itself, run `git -C build/node-source am --skip` instead and delete the patch from `engine/changes/`.
+
+**It does not compile, or a test fails.** For a test, read [the next section](#when-a-test-fails) first. The workflow leaves its work on a branch such as `release/1.1.0`:
+
+```sh
+git fetch && git switch release/1.1.0
+tools/engine/get-source.sh                  # the whole source, in build/node-source/
+# fix the files there and compile, see README.md
+git -C build/node-source commit -a -m fix
+tools/engine/save-changes.py build/node-source
+git add -A && git commit -m "Fix the build on Node.js v26.16.0"
+git switch main && git merge release/1.1.0 && git push
+```
+
+If the fix touches a Node.js file that no patch has yet, `save-changes.py` asks which patch it belongs to. Name one with `--put src/file.cc=18-what-it-does`. A new number makes a new patch.
+
+The push starts the release, because it changes `VERSION`. If `VERSION` on `main` already had that number, start the **Release** workflow by hand.
+
+## When a test fails
+
+The build fails and nothing is released. On the page of the workflow run on GitHub you find:
+
+- **The summary**, below the list of jobs. It names every failed test, with its file, line and error.
+- **Annotations**, the same errors in short. In a pull request they also appear at the line of the test.
+- **The log** of the job, with the result of every test. Below a failure on Android are the last lines that Node.js and Android wrote.
+- **Artifacts** named `test-results-android` and `test-results-ios`, with the complete logs and, for iOS, the crash reports. `official-tests-android` and `official-tests-ios` have the output of every test of Node.js itself that did not pass.
+
+"Node.js crashed, hung or stopped during this test" means that the whole app died there, so the tests after it did not run.
+
+Which job failed says where to look:
+
+| Failed job | What it means |
+|---|---|
+| Patches and tools | The test also fails on ordinary Node.js. Either Node.js changed and the test has to follow, or this version has a bug. |
+| Android library, iOS library | It works on a computer but not on that phone, so a patch or a build setting is the likely reason. |
+| iOS library, in the step with CocoaPods | The library works, but an app cannot install or build it as a pod. Look at the podspec, or at what a new Xcode or CocoaPods changed. |
+| Tests of Node.js itself on Android, on iOS | A test that passed in the last release failed three times in a row, and it passes on ordinary Node.js. |
+
+To run the tests on your computer, with the Node.js installed there:
+
+```sh
+tests/run-computer.sh             # all of them, in a few seconds
+tests/run-computer.sh crypto      # one file
+```
+
+To add a test, add a function to a file in `tests/on-device/nodejs-project/tests/`. It fails when it throws an error. If it returns a text, it counts as skipped, for that reason.
+
+### The tests of Node.js itself
+
+`tests/official/passed-android.txt` and `passed-ios.txt` name the tests that passed in the last release, and those have to pass again. Every release updates both files. Until the first release they do not exist, so the first run cannot find a test that got worse. It only makes the lists, and fails if more than a third of the tests do.
+
+New tests that fail do not stop a release, because many can only work on a computer. The summary lists them, so have a look.
+
+If a test changed in Node.js so that it cannot pass on a phone any more, delete its line from the file, commit and push. Do that only when you know why it fails.
+
+To run some of them yourself:
+
+```sh
+tests/run-official.sh computer 'parallel/test-fs-*'    # with the Node.js installed here
+tests/run-official.sh ios parallel/test-path           # with build/ios/, on a Mac
+```
+
+The first time, this downloads the source of Node.js to `build/official-tests/`, about 200 MB. For Android, it needs Linux on an Intel or AMD processor, with an emulator running. It refuses a real phone, because it replaces files there.
+
+## Releasing a change of your own
+
+Raise the version first, because it is compiled into Node.js:
+
+```sh
+tools/release/bump-version.py patch         # or minor, or major
+ANY_HASH=1 tools/engine/get-source.sh --light
+tools/engine/save-changes.py build/node-source    # updates engine/source-hash.txt
+rm -rf build/node-source
+```
+
+Describe the change in `CHANGELOG.md`, commit and push. Do the last three commands after any change in `engine/additions/`, too.
+
+## Good to know
+
+- GitHub turns off schedules in a public repository after 60 days without activity. Every release counts as activity. GitHub sends an email first, and the Actions page has a button to turn it on again.
+- A new LTS line is the update most likely to need work by hand. The next one is Node.js 27, planned for October 2027.

@@ -1,0 +1,33 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: mohit <mohitgujjar2121@gmail.com>
+Date: Mon, 28 Dec 2026 17:15:34 +0530
+Subject: [PATCH] deps,v8: only use what older iPads can do
+
+V8 comes with functions that are already machine code. They are made on
+the build machine, and V8 lets them use whatever its compiler supports.
+On a Mac with Apple Silicon that includes the atomic instructions called
+LSE. The iPad 6 and 7 and the second iPad Pro have an A10 or A10X, which
+does not know them, and Atomics.add() ended the app there.
+
+V8 leaves out JSCVT on iOS for this reason, so leave out LSE as well. In
+the macOS build of Node.js 26, no other newer instruction shows up in
+these functions.
+---
+ deps/v8/src/codegen/arm64/assembler-arm64.cc | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/deps/v8/src/codegen/arm64/assembler-arm64.cc b/deps/v8/src/codegen/arm64/assembler-arm64.cc
+index be42b24868..fd7e76f627 100644
+--- a/deps/v8/src/codegen/arm64/assembler-arm64.cc
++++ b/deps/v8/src/codegen/arm64/assembler-arm64.cc
+@@ -74,7 +74,9 @@ constexpr CpuFeatureSet CpuFeaturesFromCompiler() {
+ #if defined(__ARM_FEATURE_SHA3)
+   features.Add(SHA3);
+ #endif
+-#if defined(__ARM_FEATURE_ATOMICS)
++// mobile: this decides what V8's own functions may contain, and they are made
++// on the Mac that builds. Older iPads, with an A10 or A10X chip, lack LSE.
++#if defined(__ARM_FEATURE_ATOMICS) && !defined(V8_TARGET_OS_IOS)
+   features.Add(LSE);
+ #endif
+ // There is no __ARM_FEATURE_PMULL macro; instead, __ARM_FEATURE_AES

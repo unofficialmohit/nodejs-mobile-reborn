@@ -1,0 +1,36 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: mohit <mohitgujjar2121@gmail.com>
+Date: Mon, 28 Dec 2026 20:26:14 +0530
+Subject: [PATCH] lib: count the CPUs on Android
+
+libuv reads /proc/stat, which Android has hidden from apps since version
+8, so os.cpus() returned an empty array. Packages that make one worker
+per CPU then make none and wait forever. Return as many entries as
+os.availableParallelism() says, without details.
+---
+ lib/os.js | 12 ++++++++++++
+ 1 file changed, 12 insertions(+)
+
+diff --git a/lib/os.js b/lib/os.js
+index a1e5f727a6..d59bb59442 100644
+--- a/lib/os.js
++++ b/lib/os.js
+@@ -156,6 +156,18 @@ function cpus() {
+       },
+     });
+   }
++  // mobile: Android hides /proc/stat from apps, so nothing is known about the
++  // CPUs but their number. Say that much: packages size their pools with
++  // os.cpus().length, and a pool of zero never does anything.
++  if (result.length === 0) {
++    for (let n = getAvailableParallelism(); n > 0; n--) {
++      ArrayPrototypePush(result, {
++        model: 'unknown',
++        speed: 0,
++        times: { user: 0, nice: 0, sys: 0, idle: 0, irq: 0 },
++      });
++    }
++  }
+   return result;
+ }
+ 

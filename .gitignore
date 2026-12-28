@@ -1,0 +1,19 @@
+# The reference projects this library was ported from (600 MB, not needed to build)
+/CODE REFERENCE FOR NATIVE HANDLING/
+
+# The Node.js source and everything built from it
+/build/
+
+# Android
+/platforms/android/.gradle/
+/platforms/android/local.properties
+/platforms/android/**/build/
+/platforms/android/**/.cxx/
+
+# Swift
+.build/
+.swiftpm/
+/Package.resolved
+
+.DS_Store
+__pycache__/

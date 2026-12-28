@@ -1,0 +1,149 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: mohit <mohitgujjar2121@gmail.com>
+Date: Mon, 28 Dec 2026 18:57:04 +0530
+Subject: [PATCH] lib: run WebAssembly on iOS
+
+Apple does not let an app generate machine code, and V8 without that has
+no WebAssembly. fetch() needs it. When it is missing, load polywasm,
+which is written in JavaScript. Android keeps the one in V8.
+
+polywasm has no Module.imports(), exports() or customSections(). Add
+them: importing a .wasm file needs the first two.
+---
+ lib/internal/process/pre_execution.js | 97 +++++++++++++++++++++++++++
+ 1 file changed, 97 insertions(+)
+
+diff --git a/lib/internal/process/pre_execution.js b/lib/internal/process/pre_execution.js
+index 8579eb632e..d2d5943a3d 100644
+--- a/lib/internal/process/pre_execution.js
++++ b/lib/internal/process/pre_execution.js
+@@ -1,7 +1,9 @@
+ 'use strict';
+ 
+ const {
++  ArrayPrototypeFilter,
+   ArrayPrototypeForEach,
++  ArrayPrototypeMap,
+   ArrayPrototypeSplice,
+   Date,
+   DatePrototypeGetDate,
+@@ -10,10 +12,15 @@ const {
+   DatePrototypeGetMinutes,
+   DatePrototypeGetMonth,
+   DatePrototypeGetSeconds,
++  Error,
++  MapPrototypeGet,
+   NumberParseInt,
+   ObjectDefineProperty,
+   ObjectFreeze,
+   String,
++  TypeError,
++  TypedArrayPrototypeGetBuffer,
++  Uint8Array,
+   globalThis,
+ } = primordials;
+ 
+@@ -111,6 +118,7 @@ function prepareExecution(options) {
+ 
+   // Patch the process object and get the resolved main entry point.
+   const mainEntry = patchProcessObject(expandArgv1);
++  setupWebAssemblyPolyfill();
+   setupTraceCategoryState();
+   setupInspectorHooks();
+   setupNetworkInspection();
+@@ -459,6 +467,95 @@ function setupEventsource() {
+   }
+ }
+ 
++// mobile: V8 may not generate machine code on iOS, and without that it offers no
++// WebAssembly. fetch(), WebSocket and EventSource would all fail there, because
++// undici reads HTTP with a small WebAssembly program. polywasm translates such
++// programs to JavaScript.
++//
++// This has to be decided on the phone. Code in internal/bootstrap/* may already
++// run on the build machine, for the snapshot, where V8 does have WebAssembly.
++function setupWebAssemblyPolyfill() {
++  // As on Android.
++  if (globalThis.WebAssembly !== undefined) {
++    return;
++  }
++
++  // undici has two versions of that program and prefers the one with SIMD, which
++  // polywasm cannot run. The error would come with the first request, when undici
++  // no longer looks for one, so ask for the other version. An app can overrule it.
++  if (process.env.UNDICI_NO_WASM_SIMD === undefined) {
++    process.env.UNDICI_NO_WASM_SIMD = '1';
++  }
++
++  // Most scripts never use it, so nothing is loaded until the first access. That
++  // also turns the accessor into the ordinary property that V8 would have made.
++  const defineValue = (value) => {
++    ObjectDefineProperty(globalThis, 'WebAssembly', {
++      __proto__: null,
++      configurable: true,
++      enumerable: false,
++      writable: true,
++      value,
++    });
++    return value;
++  };
++  ObjectDefineProperty(globalThis, 'WebAssembly', {
++    __proto__: null,
++    configurable: true,
++    enumerable: false,
++    get: function WebAssembly() {
++      return defineValue(loadWebAssemblyPolyfill());
++    },
++    set: defineValue,
++  });
++}
++
++// Adds what polywasm leaves out, and does it here to keep deps/polywasm/ as its
++// author published it. The two error types are not optional: with
++// --frozen-intrinsics, Node.js reads their prototypes before any script runs.
++function loadWebAssemblyPolyfill() {
++  const { WebAssembly, moduleMap } = require('internal/deps/polywasm/polywasm');
++  if (WebAssembly.LinkError === undefined) {
++    WebAssembly.LinkError = class LinkError extends Error {
++      constructor(message) {
++        super(message);
++        this.name = 'LinkError';
++      }
++    };
++  }
++  if (WebAssembly.RuntimeError === undefined) {
++    WebAssembly.RuntimeError = class RuntimeError extends Error {
++      constructor(message) {
++        super(message);
++        this.name = 'RuntimeError';
++      }
++    };
++  }
++
++  // polywasm parses a module without a way to ask what is in it. `import` of a
++  // .wasm file needs that, and so does the glue code that some compilers write.
++  const kinds = ['function', 'table', 'memory', 'global'];
++  const parsed = (module) => {
++    const result = MapPrototypeGet(moduleMap, module);
++    if (result === undefined) {
++      throw new TypeError('Argument 0 must be a WebAssembly.Module');
++    }
++    return result;
++  };
++  WebAssembly.Module.imports = (module) =>
++    ArrayPrototypeMap(parsed(module).na, (entry) => (
++      { module: entry[0], name: entry[1], kind: kinds[entry[2]] }));
++  WebAssembly.Module.exports = (module) =>
++    ArrayPrototypeMap(parsed(module).la, (entry) => (
++      { name: entry[0], kind: kinds[entry[1]] }));
++  WebAssembly.Module.customSections = (module, name) =>
++    ArrayPrototypeMap(
++      ArrayPrototypeFilter(parsed(module).ta, (entry) => entry[0] === `${name}`),
++      // A copy: what polywasm keeps can be a view of a larger buffer.
++      (entry) => TypedArrayPrototypeGetBuffer(new Uint8Array(entry[1])));
++  return WebAssembly;
++}
++
+ // TODO(aduh95): move this to internal/bootstrap/web/* when the CLI flag is
+ //               removed.
+ function setupNavigator() {

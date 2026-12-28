@@ -1,0 +1,19 @@
+# The languages that Intl knows on phones. Each line has a language and its
+# regions, which write some dates, numbers and currencies in their own way. The
+# build scripts read this. A language adds about 25 KB to the compressed library.
+ar 001 AE BH DJ DZ EG EH ER IL IQ JO KM KW LB LY MA MR OM PS QA SA SD SO SS SY TD TN YE
+bn BD IN
+de AT BE CH DE IT LI LU
+en 001 150 AE AG AI AS AT AU BB BE BI BM BS BW BZ CA CC CH CK CM CX CY CZ DE DG DK DM EE ER ES FI FJ FK FM FR GB GD GE GG GH GI GM GS GU GY HK HU ID IE IL IM IN IO IT JE JM JP KE KI KN KY LC LR LS LT LV MG MH MO MP MS MT MU MV MW MY NA NF NG NH NL NO NR NU NZ PG PH PK PL PN PR PT PW RH RO RW SB SC SD SE SG SH SI SK SL SS SX SZ TC TK TO TT TV TZ UA UG UM US VC VG VI VU WS ZA ZM ZW
+es 419 AR BO BR BZ CL CO CR CU DO EA EC ES GQ GT HN IC MX NI PA PE PH PR PY SV US UY VE
+fr BE BF BI BJ BL CA CD CF CG CH CI CM DJ DZ FR GA GF GN GP GQ HT KM LU MA MC MF MG ML MQ MR MU NC NE PF PM RE RW SC SN SY TD TG TN VU WF YT
+hi IN Latn Latn_IN
+id ID
+it CH IT SM VA
+ja JP
+ko CN KP KR
+pt AO BR CH CV GQ GW LU MO MZ PT ST TL
+ru BY KG KZ MD RU UA
+tr CY TR
+ur IN PK
+zh CN HK Hans Hans_CN Hans_HK Hans_MO Hans_MY Hans_SG Hant Hant_HK Hant_MO Hant_MY Hant_TW MO SG TW

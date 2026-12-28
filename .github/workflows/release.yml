@@ -1,0 +1,200 @@
+# Watches Node.js and releases this library.
+#
+# Every six hours it looks for a new Node.js LTS release. When there is one, it
+# moves the patches over, raises the minor version by one, builds and tests
+# everything, and publishes a new release. If any step fails, nothing is
+# published and an issue says what went wrong.
+#
+# It also publishes the version in the VERSION file if that was never released.
+# That is how the first release happens, and how you make one of your own: raise
+# VERSION with tools/release/bump-version.py and push.
+name: Release
+
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  push:
+    branches: [main]
+    paths: [VERSION]
+  workflow_dispatch:
+    inputs:
+      node:
+        description: Node.js version to build, such as v26.16.0. Empty means the newest LTS.
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+# One at a time. A later run waits and then finds nothing left to do.
+concurrency:
+  group: release
+
+jobs:
+  prepare:
+    name: Look for a new Node.js LTS
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write # pushes the release branch
+      issues: read
+    outputs:
+      release: ${{ steps.plan.outputs.release }}
+      node: ${{ steps.plan.outputs.node }}
+      version: ${{ steps.commit.outputs.version }}
+      sha: ${{ steps.commit.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0 # with all tags, to know which versions exist
+      - name: Decide what to do
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NODE: ${{ inputs.node }}
+        run: |
+          tools/release/find-lts.py check --node "$NODE" | tee check.txt
+          current=$(sed -n 's/^current=//p' check.txt)
+          latest=$(sed -n 's/^latest=//p' check.txt)
+          update=$(sed -n 's/^update=//p' check.txt)
+          rm check.txt
+          if ! git rev-parse -q --verify "refs/tags/$(cat VERSION)" > /dev/null; then
+            echo "Version $(cat VERSION) has not been released yet."
+            release=true update=false node=$current
+          elif [ "$update" = true ]; then
+            release=true node=$latest
+          else
+            release=false node=$current
+          fi
+          # A build that failed would fail again every six hours. The schedule
+          # leaves it alone until somebody closes the issue.
+          if [ "$release" = true ] && [ "$GITHUB_EVENT_NAME" = schedule ]; then
+            open=$(gh issue list --label release-failed --state open --limit 100 --json title --jq '.[].title')
+            if grep -qxF "Release with Node.js $node failed" <<< "$open"; then
+              echo "::notice::Node.js $node failed before and its issue is still open. Close it, or start this workflow by hand, to try again."
+              release=false
+            fi
+          fi
+          { echo "release=$release"; echo "update=$update"; echo "node=$node"; } | tee -a "$GITHUB_OUTPUT"
+      - name: Move to the new Node.js
+        if: steps.plan.outputs.release == 'true' && steps.plan.outputs.update == 'true'
+        run: tools/engine/update-node.sh "${{ steps.plan.outputs.node }}" "$RUNNER_TEMP/node"
+      - name: Push the release branch
+        if: steps.plan.outputs.release == 'true'
+        id: commit
+        run: |
+          version=$(cat VERSION)
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git diff --cached --quiet || git commit -m "Update Node.js to ${{ steps.plan.outputs.node }} (version $version)"
+          git push --force origin "HEAD:refs/heads/release/$version"
+          { echo "version=$version"; echo "sha=$(git rev-parse HEAD)"; } >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Build
+    needs: prepare
+    if: needs.prepare.outputs.release == 'true'
+    uses: ./.github/workflows/build-and-test.yml
+    with:
+      ref: ${{ needs.prepare.outputs.sha }}
+
+  publish:
+    name: Publish
+    needs: [prepare, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.prepare.outputs.version }}
+      NODE: ${{ needs.prepare.outputs.node }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: release-*
+          path: ${{ runner.temp }}/dist
+          merge-multiple: true
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: official-tests-*
+          path: ${{ runner.temp }}/official-tests
+          merge-multiple: true
+      # The next release has to pass them again.
+      - name: Keep the list of the tests of Node.js that passed
+        run: cp "$RUNNER_TEMP"/official-tests/passed-{android,ios}.txt tests/official/
+      - name: Point the Swift package and the pod at this release
+        run: |
+          zip="NodeMobile-$VERSION.xcframework.zip"
+          checksum=$(sha256sum "$RUNNER_TEMP/dist/$zip" | cut -d' ' -f1)
+          tools/release/set-swift-download.py "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$VERSION/$zip" "$checksum"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add Package.swift tests/official
+          git commit -m "Release $VERSION (Node.js $NODE)"
+          git push --force origin "HEAD:refs/heads/release/$VERSION"
+      - name: Publish the release
+        run: |
+          (cd "$RUNNER_TEMP/dist" && sha256sum -- * > SHA256SUMS.txt)
+          tools/release/write-notes.py > "$RUNNER_TEMP/notes.md"
+          # Left over when an earlier attempt broke off. A published release is
+          # never touched: creating it again fails, as it should.
+          if [ "$(gh release view "$VERSION" --json isDraft --jq .isDraft 2> /dev/null)" = true ]; then
+            gh release delete "$VERSION" --yes
+          fi
+          # The tag appears together with the files, when the draft is published.
+          gh release create "$VERSION" "$RUNNER_TEMP"/dist/* --draft \
+            --target "$(git rev-parse HEAD)" \
+            --title "$VERSION (Node.js $NODE)" --notes-file "$RUNNER_TEMP/notes.md"
+          gh release edit "$VERSION" --draft=false --latest
+      - name: Update the main branch
+        run: |
+          # Someone may have pushed during the hours the build took.
+          if ! git push origin HEAD:refs/heads/main; then
+            git fetch origin main
+            git rebase origin/main
+            git push origin HEAD:refs/heads/main
+          fi
+          git push origin --delete "release/$VERSION"
+
+  report:
+    name: Report a failure
+    needs: [prepare, build, publish]
+    if: always() && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TITLE: Release with Node.js ${{ needs.prepare.outputs.node || '(unknown)' }} failed
+      RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Open an issue
+        run: |
+          gh label create release-failed --description 'An automatic release did not finish' --color B60205 --force
+          number=$(gh issue list --label release-failed --state open --limit 100 --json number,title \
+            --jq '.[] | select(.title == env.TITLE) | .number' | head -n1)
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --body "It failed again: $RUN"
+            exit 0
+          fi
+          cat > body.md <<BODY
+          The log says what went wrong: $RUN
+
+          Results: prepare ${{ needs.prepare.result }}, build ${{ needs.build.result }}, publish ${{ needs.publish.result }}.
+
+          - **prepare failed**: a patch no longer fits this Node.js version. docs/updates-and-releases.md explains how to fix it.
+          - **build failed**: Node.js did not compile, or a test failed. If it was a test, the page above names it and shows the error.
+          - **It looks like a hiccup**: use "Re-run failed jobs" on the page above. Finished builds are kept.
+
+          The schedule will not try this Node.js version again while this issue is open. Older releases are not affected.
+          BODY
+          gh issue create --title "$TITLE" --label release-failed --body-file body.md

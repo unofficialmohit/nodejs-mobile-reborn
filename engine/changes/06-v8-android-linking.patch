@@ -1,0 +1,83 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: mohit <mohitgujjar2121@gmail.com>
+Date: Mon, 28 Dec 2026 11:12:48 +0530
+Subject: [PATCH] build,v8: link V8 for Android
+
+Two things are missing when V8 is linked for Android: cpufeatures, a
+piece of source code in the NDK that zlib calls to learn what the
+processor can do, and libatomic, which clang needs here as it does on
+Linux.
+---
+ tools/v8_gypfiles/v8.gyp | 45 +++++++++++++++++++++++++++++++++++++++-
+ 1 file changed, 44 insertions(+), 1 deletion(-)
+
+diff --git a/tools/v8_gypfiles/v8.gyp b/tools/v8_gypfiles/v8.gyp
+index 824e0b31e4..3b32de7088 100644
+--- a/tools/v8_gypfiles/v8.gyp
++++ b/tools/v8_gypfiles/v8.gyp
+@@ -1415,7 +1415,7 @@
+         # Platforms that don't have Compare-And-Swap (CAS) support need to link atomic library
+         # to implement atomic memory access.
+         # Clang needs it for some atomic operations (https://clang.llvm.org/docs/Toolchain.html#atomics-library).
+-        ['(OS=="linux" and clang==1) or (v8_current_cpu in ["mips64", "mips64el", "arm", "riscv64", "loong64"])', {
++        ['(OS in "linux android" and clang==1) or (v8_current_cpu in ["mips64", "mips64el", "arm", "riscv64", "loong64"])', {
+           'link_settings': {
+             'libraries': ['-latomic', ],
+           },
+@@ -2415,6 +2415,46 @@
+       },
+     },  # postmortem-metadata
+ 
++    # mobile: zlib reads CPU features through the NDK's cpufeatures library.
++    # Copied first because gyp cannot compile a source outside the tree.
++    {
++      'target_name': 'ndk_sources',
++      'type': 'none',
++      'conditions': [
++        ['OS=="android"', {
++          'copies': [{
++            'files': [
++              '<(android_ndk_path)/sources/android/cpufeatures/cpu-features.c',
++            ],
++            'destination': '<(SHARED_INTERMEDIATE_DIR)/ndk-sources/',
++          }],
++        }]
++      ]
++    },
++
++    {
++      'target_name': 'ndk_cpufeatures',
++      'type': 'static_library',
++      'toolsets': ['target'],
++      'conditions': [
++        ['OS=="android" and _toolset=="target"', {
++          'dependencies': ['ndk_sources'],
++          'include_dirs': [
++            '<(android_ndk_path)/sources/android/cpufeatures',
++            '<(android_ndk_sysroot)/usr/include', # cpu-features.c needs sys/system_properties.h
++          ],
++          'sources': [
++            '<(SHARED_INTERMEDIATE_DIR)/ndk-sources/cpu-features.c',
++          ],
++          'direct_dependent_settings': {
++            'include_dirs': [
++              '<(android_ndk_path)/sources/android/cpufeatures',
++            ],
++          },
++        }],
++      ],
++    },
++
+     {
+       'target_name': 'v8_zlib',
+       'type': 'static_library',
+@@ -2429,6 +2469,9 @@
+             }]
+           ]
+         }],
++        ['OS=="android" and _toolset=="target"', {
++          'dependencies': ['ndk_cpufeatures'],
++        }],
+       ],
+       'direct_dependent_settings': {
+         'include_dirs': [

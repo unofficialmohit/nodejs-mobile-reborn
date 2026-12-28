@@ -1,0 +1,36 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: mohit <mohitgujjar2121@gmail.com>
+Date: Mon, 28 Dec 2026 11:36:42 +0530
+Subject: [PATCH] build,gyp: write makefiles for iOS
+
+To gyp, iOS is macOS: the same compiler, linker and file names. The one
+difference is the variable OS. It has to say "ios", so that the settings
+in the other patches apply.
+---
+ tools/gyp/pylib/gyp/generator/make.py | 6 ++++--
+ 1 file changed, 4 insertions(+), 2 deletions(-)
+
+diff --git a/tools/gyp/pylib/gyp/generator/make.py b/tools/gyp/pylib/gyp/generator/make.py
+index c47050a522..d223c772e8 100644
+--- a/tools/gyp/pylib/gyp/generator/make.py
++++ b/tools/gyp/pylib/gyp/generator/make.py
+@@ -66,8 +66,8 @@ generator_filelist_paths = None
+ def CalculateVariables(default_variables, params):
+     """Calculate additional variables for use in the build (called by gyp)."""
+     flavor = gyp.common.GetFlavor(params)
+-    if flavor == "mac":
+-        default_variables.setdefault("OS", "mac")
++    if flavor in ("mac", "ios"):
++        default_variables.setdefault("OS", flavor)
+         default_variables.setdefault("SHARED_LIB_SUFFIX", ".dylib")
+         default_variables.setdefault(
+             "SHARED_LIB_DIR", generator_default_variables["PRODUCT_DIR"]
+@@ -2442,6 +2442,8 @@ def PerformBuild(data, configurations, params):
+ def GenerateOutput(target_list, target_dicts, data, params):
+     options = params["options"]
+     flavor = gyp.common.GetFlavor(params)
++    if flavor == "ios":
++        flavor = "mac"  # mobile: same Apple toolchain, only OS differs
+     generator_flags = params.get("generator_flags", {})
+     builddir_name = generator_flags.get("output_dir", "out")
+     android_ndk_version = generator_flags.get("android_ndk_version", None)

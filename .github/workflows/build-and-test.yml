@@ -1,0 +1,339 @@
+# Builds Node.js for every Android ABI and iOS slice, packages the two
+# libraries, and runs them on an Android emulator and an iPhone simulator.
+#
+# The tests of this library are in tests/on-device/nodejs-project/tests/. The
+# 7000 of Node.js itself run too; tests/official/run.py says which of those have
+# to pass. If one fails, so does the workflow, and the page of the run says which
+# one and why.
+#
+# release.yml calls this before it publishes anything. It also runs on pull
+# requests. Compiling Node.js takes hours, so finished binaries are cached under
+# the hash of the source they came from: a change that only touches the Java or
+# Swift code is quick.
+#
+# Only one Mac is available at a time. So the jobs that need one follow each other:
+# the build for devices, the one for the simulator, ios-library, and
+# ios-official-tests. The Android jobs run on Linux at the same time.
+name: Build and test
+
+on:
+  pull_request:
+    paths-ignore: ['**.md']
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      ref:
+        description: The commit to build
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  REF: ${{ inputs.ref || github.sha }}
+  NDK_VERSION: 29.0.14206865 # same as in platforms/android/library/build.gradle.kts
+
+jobs:
+  patches:
+    name: Patches and tools
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.REF }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: engine/node-version.txt
+      # Ordinary Node.js has to pass them too. If it does not, a test is wrong or
+      # this version of Node.js is, and hours of compiling would not help.
+      - name: Run the JavaScript tests on ordinary Node.js
+        run: tests/run-computer.sh
+      - name: Test the tools
+        if: always()
+        run: python3 -m unittest discover -s tests/tools -v
+      - name: The patches produce the expected source
+        run: tools/engine/get-source.sh --light "$RUNNER_TEMP/node"
+      - name: The patches are in the form the script writes
+        run: |
+          tools/engine/save-changes.py "$RUNNER_TEMP/node"
+          git diff --exit-code
+
+  android:
+    name: Node.js for Android ${{ matrix.abi }}
+    needs: patches
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { abi: arm64-v8a, rust: aarch64-linux-android }
+          - { abi: armeabi-v7a, rust: armv7-linux-androideabi i686-unknown-linux-gnu }
+          - { abi: x86_64, rust: x86_64-linux-android }
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.REF }}
+      - id: cache
+        uses: actions/cache@v6
+        with:
+          path: build/android
+          key: android-${{ matrix.abi }}-ndk${{ env.NDK_VERSION }}-${{ hashFiles('engine/source-hash.txt') }}
+      - name: Install the compilers
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get -o Acquire::Retries=3 update
+          # clang-19 compiles the tools that run during the build. The 32-bit
+          # phone needs them as 32-bit programs, hence multilib. Clang uses the
+          # newest GCC on the machine, which is 14 here.
+          sudo apt-get -o Acquire::Retries=3 install -y clang-19 g++-multilib g++-14-multilib
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK_VERSION" > /dev/null
+          rustup target add ${{ matrix.rust }}
+      - name: Build
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          tools/engine/get-source.sh
+          cd build/node-source
+          tools/mobile/build-android.sh "$ANDROID_HOME/ndk/$NDK_VERSION" ${{ matrix.abi }} "$GITHUB_WORKSPACE/build/android"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android-${{ matrix.abi }}
+          path: build/android
+          if-no-files-found: error
+
+  ios:
+    name: Node.js for iOS ${{ matrix.slice }}
+    needs: patches
+    runs-on: macos-26
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 1 # there is one Mac
+      matrix:
+        include:
+          - { slice: device, rust: aarch64-apple-ios }
+          - { slice: simulator, rust: aarch64-apple-ios-sim }
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.REF }}
+      - id: cache
+        uses: actions/cache@v6
+        with:
+          path: build/ios
+          key: ios-${{ matrix.slice }}-${{ hashFiles('engine/source-hash.txt') }}
+      - name: Build
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          rustup target add ${{ matrix.rust }}
+          tools/engine/get-source.sh
+          cd build/node-source
+          tools/mobile/build-ios.sh ${{ matrix.slice }} "$GITHUB_WORKSPACE/build/ios"
+      # As a tar file, because artifacts lose the executable bit.
+      - run: tar -C build/ios -cf ios-${{ matrix.slice }}.tar .
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ios-${{ matrix.slice }}
+          path: ios-${{ matrix.slice }}.tar
+          if-no-files-found: error
+
+  android-library:
+    name: Android library
+    needs: android
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.REF }}
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: android-*
+          path: build/android
+          merge-multiple: true
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Install the NDK
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK_VERSION" > /dev/null
+      - name: Build the AAR and the test app
+        run: |
+          (cd platforms/android && ./gradlew :library:assembleRelease :library:assembleDebugAndroidTest)
+          version=$(cat VERSION)
+          mkdir dist
+          cp platforms/android/library/build/outputs/aar/library-release.aar "dist/node-js-mobile-reborn-$version.aar"
+          cp build/android/LICENSE.txt "dist/THIRD-PARTY-LICENSES.txt"
+          # In the form Play Console takes, to show function names in crash reports.
+          (cd build/android/symbols && zip -qr "$GITHUB_WORKSPACE/dist/android-symbols-$version.zip" .)
+      - name: Check what is in the AAR
+        run: |
+          bin=$(echo "$ANDROID_HOME/ndk/$NDK_VERSION"/toolchains/llvm/prebuilt/*/bin)
+          unzip -q dist/*.aar -d aar
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            for lib in libnode libnode-js-mobile-reborn; do
+              test -f "aar/jni/$abi/$lib.so" || { echo "::error::$abi/$lib.so is missing"; exit 1; }
+              # It would be shared with other libraries in the app, which may bring an older one.
+              if "$bin/llvm-readelf" -dW "aar/jni/$abi/$lib.so" | grep 'NEEDED.*libc++_shared'; then
+                echo "::error::$abi/$lib.so needs libc++_shared.so"; exit 1
+              fi
+            done
+            # Native addons look these up in libnode.so when they are loaded.
+            count=$("$bin/llvm-nm" -D --defined-only "aar/jni/$abi/libnode.so" | grep -c ' T napi_' || true)
+            echo "$abi: $count Node-API functions"
+            [ "$count" -gt 100 ] || { echo "::error::$abi does not export Node-API"; exit 1; }
+            # Google Play requires 16 KB pages for 64-bit code.
+            if "$bin/llvm-readelf" -lW "aar/jni/$abi/"*.so | awk '/LOAD/ && $NF != "0x4000" && $NF != "0x10000"' | grep . && [ "$abi" != armeabi-v7a ]; then
+              echo "::error::$abi has a library without 16 KB alignment"; exit 1
+            fi
+          done
+      - name: Allow the emulator to use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Test on an emulator
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 30
+          arch: x86_64
+          emulator-build: 15917651 # newer builds have crashed the runner
+          # The time zone is one that a build machine never has by itself.
+          emulator-options: -timezone Asia/Kolkata -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: tests/run-android.sh
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: test-results-android
+          path: build/test-results
+          if-no-files-found: ignore
+          overwrite: true
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-android
+          path: dist
+          if-no-files-found: error
+
+  android-official-tests:
+    name: Tests of Node.js itself on Android
+    needs: android
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.REF }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: android-x86_64
+          path: build/android
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: engine/node-version.txt
+      - name: Install the NDK
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK_VERSION" > /dev/null
+      - name: Allow the emulator to use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      # The tests are in the same folder on the computer and on the device.
+      - run: sudo mkdir -p -m 777 /data/local/tmp
+      - name: Test on an emulator
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 30
+          arch: x86_64
+          emulator-build: 15917651 # newer builds have crashed the runner
+          cores: 4
+          ram-size: 6144M
+          disk-size: 8192M
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: tests/run-official.sh android
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: official-tests-android
+          path: build/test-results
+          if-no-files-found: ignore
+          overwrite: true
+
+  ios-library:
+    name: iOS library
+    needs: ios
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.REF }}
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: ios-*
+          merge-multiple: true
+      - name: Combine device and simulator
+        run: |
+          mkdir -p build/ios dist
+          tar -C build/ios -xf ios-device.tar
+          tar -C build/ios -xf ios-simulator.tar
+          xcodebuild -create-xcframework \
+            -framework build/ios/device/NodeMobile.framework \
+            -framework build/ios/simulator/NodeMobile.framework \
+            -output build/ios/NodeMobile.xcframework
+          for binary in build/ios/NodeMobile.xcframework/*/NodeMobile.framework/NodeMobile; do
+            count=$(nm -gU "$binary" | grep -c ' T _napi_' || true)
+            echo "$binary: $count Node-API functions"
+            [ "$count" -gt 100 ] || { echo "::error::$binary does not export Node-API"; exit 1; }
+            # The App Store refuses apps with a framework that lacks this.
+            plutil -lint "$(dirname "$binary")/PrivacyInfo.xcprivacy"
+          done
+          ditto -c -k --keepParent build/ios/NodeMobile.xcframework "dist/NodeMobile-$(cat VERSION).xcframework.zip"
+      - name: Test on a simulator
+        run: tests/run-ios.sh
+      - name: Install it with CocoaPods
+        run: tests/run-cocoapods.sh
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: test-results-ios
+          path: build/test-results
+          if-no-files-found: ignore
+          overwrite: true
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-ios
+          path: dist
+          if-no-files-found: error
+
+  ios-official-tests:
+    name: Tests of Node.js itself on iOS
+    # After ios-library only because there is one Mac, so also when that failed.
+    needs: [ios, ios-library]
+    if: ${{ !cancelled() && needs.ios.result == 'success' }}
+    runs-on: macos-26
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.REF }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: ios-simulator
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: engine/node-version.txt
+      - run: mkdir -p build/ios && tar -C build/ios -xf ios-simulator.tar
+      - name: Test on a simulator
+        run: tests/run-official.sh ios
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: official-tests-ios
+          path: build/test-results
+          if-no-files-found: ignore
+          overwrite: true

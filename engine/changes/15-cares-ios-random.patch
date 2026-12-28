@@ -1,0 +1,30 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: mohit <mohitgujjar2121@gmail.com>
+Date: Mon, 28 Dec 2026 17:50:29 +0530
+Subject: [PATCH] deps,cares: iOS has no <sys/random.h>
+
+The settings for c-ares are those of macOS, which has this header. The
+iOS SDK does not, and the build stopped there. c-ares then uses
+arc4random_buf(), which every Apple system has.
+---
+ deps/cares/config/darwin/ares_config.h | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+diff --git a/deps/cares/config/darwin/ares_config.h b/deps/cares/config/darwin/ares_config.h
+index 6187024a3a..91f024f151 100644
+--- a/deps/cares/config/darwin/ares_config.h
++++ b/deps/cares/config/darwin/ares_config.h
+@@ -329,7 +329,13 @@
+ #define HAVE_SYS_PARAM_H 1
+ 
+ /* Define to 1 if you have the <sys/random.h> header file. */
++/* mobile: it is missing on iOS, where arc4random_buf() does the job. */
++#if defined(__APPLE__)
++#  include <TargetConditionals.h>
++#endif
++#if !defined(TARGET_OS_IPHONE) || !TARGET_OS_IPHONE
+ #define HAVE_SYS_RANDOM_H 1
++#endif
+ 
+ /* Define to 1 if you have the <sys/select.h> header file. */
+ #define HAVE_SYS_SELECT_H 1

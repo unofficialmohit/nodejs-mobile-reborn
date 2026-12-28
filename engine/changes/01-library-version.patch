@@ -1,0 +1,63 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: mohit <mohitgujjar2121@gmail.com>
+Date: Mon, 28 Dec 2026 13:23:41 +0530
+Subject: [PATCH] src: add process.versions.mobile
+
+It holds the version of this library, from src/mobile/version.h, and
+tells a script that it runs inside a mobile app. process.version stays
+the Node.js version.
+---
+ src/node_metadata.cc | 7 +++++++
+ src/node_metadata.h  | 7 +++++++
+ 2 files changed, 14 insertions(+)
+
+diff --git a/src/node_metadata.cc b/src/node_metadata.cc
+index 0f3a76105a..479e8cc9e1 100644
+--- a/src/node_metadata.cc
++++ b/src/node_metadata.cc
+@@ -55,6 +55,10 @@
+ #include "LIEF/version.h"
+ #endif
+ 
++#ifdef NODE_MOBILE
++#include "mobile/version.h"
++#endif  // NODE_MOBILE
++
+ namespace node {
+ 
+ namespace per_process {
+@@ -130,6 +134,9 @@ Metadata::Versions::Versions() {
+       NODE_STRINGIFY(LLHTTP_VERSION_MINOR)
+       "."
+       NODE_STRINGIFY(LLHTTP_VERSION_PATCH);
++#ifdef NODE_MOBILE
++  mobile = NODE_MOBILE_VERSION_STRING;
++#endif  // NODE_MOBILE
+ 
+   brotli =
+     std::to_string(BrotliEncoderVersion() >> 24) +
+diff --git a/src/node_metadata.h b/src/node_metadata.h
+index 57043a0356..e1ad03281c 100644
+--- a/src/node_metadata.h
++++ b/src/node_metadata.h
+@@ -82,6 +82,12 @@ namespace node {
+ #define NODE_VERSIONS_KEY_INTL(V)
+ #endif  // NODE_HAVE_I18N_SUPPORT
+ 
++#ifdef NODE_MOBILE
++#define NODE_VERSIONS_KEY_MOBILE(V)                                            \
++  V(mobile)
++#else
++#define NODE_VERSIONS_KEY_MOBILE(V)
++#endif  // NODE_MOBILE
+ #if HAVE_SQLITE
+ #define NODE_VERSIONS_KEY_SQLITE(V) V(sqlite)
+ #else
+@@ -104,6 +110,7 @@ namespace node {
+   NODE_VERSIONS_KEYS_BASE(V)                                                   \
+   NODE_VERSIONS_KEY_CRYPTO(V)                                                  \
+   NODE_VERSIONS_KEY_INTL(V)                                                    \
++  NODE_VERSIONS_KEY_MOBILE(V)                                                  \
+   NODE_VERSIONS_KEY_SQLITE(V)                                                  \
+   NODE_VERSIONS_KEY_LIBFFI(V)                                                  \
+   NODE_VERSIONS_KEY_LIEF(V)

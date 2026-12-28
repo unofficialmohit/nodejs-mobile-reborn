@@ -1,0 +1,28 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: mohit <mohitgujjar2121@gmail.com>
+Date: Mon, 28 Dec 2026 11:58:37 +0530
+Subject: [PATCH] src: copy the environment even if a name has no value
+
+A worker starts with a copy of the environment. One name without a value
+made the whole copy fail, and the worker with it. On Android that does
+happen, because the system removes the value of LD_PRELOAD and a few
+others when an app starts. Leave out such a name and copy the others.
+---
+ src/node_env_var.cc | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/src/node_env_var.cc b/src/node_env_var.cc
+index 8a16f9ec13..bb8401f56c 100644
+--- a/src/node_env_var.cc
++++ b/src/node_env_var.cc
+@@ -300,7 +300,9 @@ std::shared_ptr<KVStore> KVStore::Clone(Isolate* isolate) const {
+     }
+     CHECK(key->IsString());
+     if (!Get(isolate, key.As<String>()).ToLocal(&value)) {
+-      return nullptr;
++      // mobile: a name without a value. Android takes LD_PRELOAD and others
++      // away from a starting app. The rest is still worth copying.
++      continue;
+     }
+     copy->Set(isolate, key.As<String>(), value.As<String>());
+   }

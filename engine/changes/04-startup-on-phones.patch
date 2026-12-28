@@ -1,0 +1,82 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: mohit <mohitgujjar2121@gmail.com>
+Date: Mon, 28 Dec 2026 11:42:45 +0530
+Subject: [PATCH] src: start up as a guest in an app
+
+Some of what Node.js does first assumes that the process is its own. In
+an app it is not:
+
+- An iOS app has no terminal, so there is nothing to restore at the end.
+- A handler for SIGSEGV would hide from crash reports where the app
+  crashed. V8 does not need it on phones.
+- Android blocks SIGQUIT in every thread of an app and sends it when the
+  app hangs, to find out why. Node.js unblocks it by default, and the
+  app would die instead.
+
+Also turn on process.getuid() and similar functions for Android.
+---
+ src/node.cc          | 15 ++++++++++++++-
+ src/node_internals.h |  2 +-
+ 2 files changed, 15 insertions(+), 2 deletions(-)
+
+diff --git a/src/node.cc b/src/node.cc
+index e6a1c7d577..027324d966 100644
+--- a/src/node.cc
++++ b/src/node.cc
+@@ -81,7 +81,10 @@
+ #include "../deps/v8/third_party/vtune/v8-vtune.h"
+ #endif
+ 
+-#if defined(__APPLE__) || defined(__linux__) || defined(_WIN32)
++// mobile: V8 does not use it there (see trap-handler.h), and a SIGSEGV handler
++// would hide where the app really crashed from its crash reports.
++#if (defined(__APPLE__) || defined(__linux__) || defined(_WIN32)) &&           \
++    !defined(NODE_MOBILE)
+ #define NODE_USE_V8_WASM_TRAP_HANDLER 1
+ #else
+ #define NODE_USE_V8_WASM_TRAP_HANDLER 0
+@@ -589,7 +592,14 @@ static void PlatformInit(ProcessInitializationFlags::Flags flags) {
+     sigset_t sigmask;
+     sigemptyset(&sigmask);
+     sigaddset(&sigmask, SIGUSR1);
++#ifdef NODE_MOBILE
++    // Add to the app's mask instead of replacing it. Android blocks SIGQUIT in
++    // every thread and sends it when the app hangs, to collect stack traces. A
++    // thread that lets it through turns that into a crash.
++    const int err = pthread_sigmask(SIG_BLOCK, &sigmask, nullptr);
++#else
+     const int err = pthread_sigmask(SIG_SETMASK, &sigmask, nullptr);
++#endif
+     CHECK_EQ(err, 0);
+ #endif  // HAVE_INSPECTOR
+ 
+@@ -703,6 +713,8 @@ void ResetStdio() {
+       CHECK_NE(err, -1);
+     }
+ 
++#if !(defined(__APPLE__) && TARGET_OS_IPHONE)
++    // mobile: an iOS app has no terminal whose settings need to be restored.
+     if (s.isatty) {
+       sigset_t sa;
+       int err;
+@@ -724,6 +736,7 @@ void ResetStdio() {
+       // - if the process group is orphaned, e.g. because the user logged out,
+       //   tcsetattr fails with EIO
+     }
++#endif  // !(defined(__APPLE__) && TARGET_OS_IPHONE)
+   }
+ #endif  // __POSIX__
+ }
+diff --git a/src/node_internals.h b/src/node_internals.h
+index 7e96427e3b..c2aa5466b3 100644
+--- a/src/node_internals.h
++++ b/src/node_internals.h
+@@ -337,7 +337,7 @@ class ThreadPoolWork {
+ 
+ // Functions defined in node.cc that are exposed via the bootstrapper object
+ 
+-#if defined(__POSIX__) && !defined(__ANDROID__) && !defined(__CloudABI__)
++#if defined(__POSIX__) && !(defined(__ANDROID__) && __ANDROID_API__ < 21) && !defined(__CloudABI__)  // NOLINT(whitespace/line_length)
+ #define NODE_IMPLEMENTS_POSIX_CREDENTIALS 1
+ #endif  // defined(__POSIX__) && !defined(__ANDROID__) && !defined(__CloudABI__)
+ 

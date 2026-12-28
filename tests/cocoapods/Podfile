@@ -1,0 +1,30 @@
+# An app that gets the library through CocoaPods. tests/run-cocoapods.sh uses it.
+#
+# LIBRARY: the address of the repository, VERSION: the tag, LINKAGE: how to link.
+require 'xcodeproj'
+
+# CocoaPods needs the project of an app. Making it here saves keeping one.
+project = Xcodeproj::Project.new('App.xcodeproj')
+app = project.new_target(:application, 'App', :ios, '16.5', nil, :swift)
+app.add_file_references([project.new_file('main.swift')])
+app.add_resources([project.new_file('nodejs-project')])
+app.build_configurations.each do |configuration|
+  configuration.build_settings.merge!(
+    'GENERATE_INFOPLIST_FILE' => 'YES',
+    'PRODUCT_BUNDLE_IDENTIFIER' => 'nodejs.mobile.reborn.cocoapods',
+    'SWIFT_VERSION' => '5.0')
+end
+project.save
+
+platform :ios, '16.5'
+project 'App.xcodeproj'
+
+target 'App' do
+  case ENV.fetch('LINKAGE')
+  when 'static-library' then nil # what CocoaPods does by itself
+  when 'dynamic-framework' then use_frameworks!
+  when 'static-framework' then use_frameworks! linkage: :static
+  else raise 'unknown LINKAGE'
+  end
+  pod 'node-js-mobile-reborn', git: ENV.fetch('LIBRARY'), tag: ENV.fetch('VERSION')
+end

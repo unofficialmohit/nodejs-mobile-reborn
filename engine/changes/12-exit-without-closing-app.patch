@@ -1,0 +1,58 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: mohit <mohitgujjar2121@gmail.com>
+Date: Mon, 28 Dec 2026 15:51:09 +0530
+Subject: [PATCH] src: end Node.js, not the app
+
+process.exit() and uncaught errors make Node.js call exit(). In an app,
+that closes the app. A worker already does something better: it notes the
+exit code and ends only its own environment. With NODE_MOBILE, do that
+for the main script too. node::Start() then cleans up as usual and
+returns the code to the app.
+---
+ src/node_main_instance.cc | 17 +++++++++++++++++
+ 1 file changed, 17 insertions(+)
+
+diff --git a/src/node_main_instance.cc b/src/node_main_instance.cc
+index 04fd5784a2..48bf7d4680 100644
+--- a/src/node_main_instance.cc
++++ b/src/node_main_instance.cc
+@@ -1,5 +1,6 @@
+ #include "node_main_instance.h"
+ #include <memory>
++#include <optional>
+ #if HAVE_OPENSSL
+ #include "crypto/crypto_util.h"
+ #endif  // HAVE_OPENSSL
+@@ -95,9 +96,22 @@ ExitCode NodeMainInstance::Run() {
+   // Declared before the Environment so that --process-timeout still applies
+   // while the Environment is being freed.
+   std::unique_ptr<ProcessTimeoutWatchdog> process_timeout;
++#ifdef NODE_MOBILE
++  // mobile: above env, because the handler can still run while env is freed.
++  std::optional<ExitCode> requested_exit;
++#endif
+   DeleteFnPtr<Environment, FreeEnvironment> env =
+       CreateMainEnvironment(&exit_code);
+   CHECK_NOT_NULL(env);
++#ifdef NODE_MOBILE
++  // mobile: the default handler calls exit(), and the app would be gone. Note
++  // the code and end only this environment. Workers do it the same way.
++  SetProcessExitHandler(env.get(),
++                        [&requested_exit](Environment* env, int code) {
++                          requested_exit = static_cast<ExitCode>(code);
++                          Stop(env);
++                        });
++#endif
+ 
+   Context::Scope context_scope(env->context());
+   if (exit_code == ExitCode::kNoFailure) {
+@@ -105,6 +119,9 @@ ExitCode NodeMainInstance::Run() {
+   }
+   Run(&exit_code, env.get());
+   if (process_timeout) process_timeout->OnEnvironmentStopping();
++#ifdef NODE_MOBILE
++  if (requested_exit.has_value()) exit_code = *requested_exit;
++#endif
+   return exit_code;
+ }
+ 
