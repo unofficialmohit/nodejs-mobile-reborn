@@ -26,5 +26,5 @@ target 'App' do
   when 'static-framework' then use_frameworks! linkage: :static
   else raise 'unknown LINKAGE'
   end
-  pod 'node-js-mobile-reborn', git: ENV.fetch('LIBRARY'), tag: ENV.fetch('VERSION')
+  pod 'nodejs-mobile-reborn', git: ENV.fetch('LIBRARY'), tag: ENV.fetch('VERSION')
 end

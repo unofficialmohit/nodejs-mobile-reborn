@@ -39,7 +39,7 @@ if [ -n "$LIGHT" ]; then
 else
   "${clone[@]}" "$NODE_REPO" "$SOURCE"
 fi
-git -C "$SOURCE" config user.name node-js-mobile-reborn
-git -C "$SOURCE" config user.email node-js-mobile-reborn@invalid
+git -C "$SOURCE" config user.name nodejs-mobile-reborn
+git -C "$SOURCE" config user.email nodejs-mobile-reborn@invalid
 
 "$ROOT/tools/engine/apply-changes.sh" "$SOURCE"

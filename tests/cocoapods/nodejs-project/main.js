@@ -1,5 +1,5 @@
 'use strict';
-const app = require('node-js-mobile-reborn');
+const app = require('nodejs-mobile-reborn');
 
 app.on('name', (name) => {
   app.send('greeting', `Hello ${name}, this is Node.js ${process.version}`);

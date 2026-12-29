@@ -36,7 +36,7 @@ import java.util.zip.ZipFile;
  * NodeRuntime.send("name", "Android");
  * }</pre>
  *
- * <p>The script talks to the app through {@code require('node-js-mobile-reborn')}, which has the
+ * <p>The script talks to the app through {@code require('nodejs-mobile-reborn')}, which has the
  * same {@code on}, {@code off} and {@code send}.
  */
 public final class NodeRuntime {
@@ -61,7 +61,7 @@ public final class NodeRuntime {
     private static boolean started;
 
     static {
-        System.loadLibrary("node-js-mobile-reborn");
+        System.loadLibrary("nodejs-mobile-reborn");
     }
 
     private NodeRuntime() {}
@@ -170,7 +170,7 @@ public final class NodeRuntime {
     private static File installProject(Context context)
             throws IOException, PackageManager.NameNotFoundException {
         File project = new File(context.getFilesDir(), PROJECT);
-        SharedPreferences copied = context.getSharedPreferences("node-js-mobile-reborn", 0);
+        SharedPreferences copied = context.getSharedPreferences("nodejs-mobile-reborn", 0);
         long updated =
                 context.getPackageManager().getPackageInfo(context.getPackageName(), 0).lastUpdateTime;
         if (project.isDirectory() && copied.getLong(PROJECT, 0) == updated) return project;

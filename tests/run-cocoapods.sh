@@ -2,7 +2,7 @@
 # Install the library with CocoaPods as an app does, and run a small app with it.
 # Needs build/ios/NodeMobile.xcframework, see README.md, and CocoaPods.
 #
-# This is about node-js-mobile-reborn.podspec: the download, and every way to link
+# This is about nodejs-mobile-reborn.podspec: the download, and every way to link
 # a pod. run-ios.sh tests the library itself, through the Swift package.
 set -euo pipefail
 cd "$(dirname -- "${BASH_SOURCE[0]}")/.."

@@ -1,7 +1,7 @@
 // The script of the test app, on both platforms. When the app says 'run', the
 // tests start, and the app gets each of their steps on the channel 'test'.
 'use strict';
-const app = require('node-js-mobile-reborn');
+const app = require('nodejs-mobile-reborn');
 const run = require('./run.js');
 
 let next;

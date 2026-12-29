@@ -8,11 +8,11 @@ Pod::Spec.new do |s|
   package = File.read(File.join(__dir__, 'Package.swift'))
   url, checksum = %w[releaseURL releaseChecksum].map { |name| package[/^let #{name} = "(.*)"$/, 1] }
 
-  s.name = 'node-js-mobile-reborn'
-  s.module_name = 'NodeJsMobileReborn'
+  s.name = 'nodejs-mobile-reborn'
+  s.module_name = 'NodejsMobileReborn'
   s.version = File.read(File.join(__dir__, 'VERSION')).strip
   s.summary = 'Node.js inside an iOS app.'
-  s.homepage = 'https://github.com/unofficialmohit/node-js-mobile-reborn'
+  s.homepage = 'https://github.com/unofficialmohit/nodejs-mobile-reborn'
   s.license = { type: 'MIT', file: 'LICENSE' }
   s.author = 'unofficialmohit'
   s.source = { git: "#{s.homepage}.git", tag: s.version.to_s }

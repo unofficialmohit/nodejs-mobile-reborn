@@ -4,7 +4,7 @@
 // C API between a host app and the Node.js runtime running inside it.
 //
 // The Android (JNI) and iOS (Swift) wrappers are both built on these functions.
-// The JavaScript side is the module `node-js-mobile-reborn`, which the bridge
+// The JavaScript side is the module `nodejs-mobile-reborn`, which the bridge
 // installs before the app's own script runs.
 
 #include <stdbool.h>

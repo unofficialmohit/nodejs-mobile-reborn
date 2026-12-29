@@ -2,7 +2,7 @@
 
 ## First-time setup
 
-1. Create a public repository named `node-js-mobile-reborn` on GitHub and push this project to its `main` branch. It has to be public for apps to download releases without signing in, and GitHub's build machines are free for public repositories.
+1. Create a public repository named `nodejs-mobile-reborn` on GitHub and push this project to its `main` branch. It has to be public for apps to download releases without signing in, and GitHub's build machines are free for public repositories.
 2. That is all. The first push starts the **Release** workflow, which builds and publishes the version in `VERSION`.
 
 No secrets are needed. If `main` is protected, allow GitHub Actions to push to it, because each release updates it.

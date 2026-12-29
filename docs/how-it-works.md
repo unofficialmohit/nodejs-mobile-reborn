@@ -7,7 +7,7 @@ Node.js at the version in engine/node-version.txt
    + engine/changes/      patches to Node.js files
    + engine/additions/    files that Node.js does not have
    = the source, checked against engine/source-hash.txt
-        → libnode.so               → platforms/android/  → node-js-mobile-reborn-X.Y.Z.aar
+        → libnode.so               → platforms/android/  → nodejs-mobile-reborn-X.Y.Z.aar
         → NodeMobile.xcframework   → platforms/ios/      → Swift package and pod at tag X.Y.Z
 ```
 
@@ -22,7 +22,7 @@ Node.js at the version in engine/node-version.txt
 | `tests/` | The JavaScript tests, the commands that run them on a phone or a computer, the iOS test, and tests of the tools |
 | `build/` | The downloaded source and all results. Not in git, safe to delete |
 
-`Package.swift` and `node-js-mobile-reborn.podspec` have to stay in the top folder, because Xcode and CocoaPods look for them there.
+`Package.swift` and `nodejs-mobile-reborn.podspec` have to stay in the top folder, because Xcode and CocoaPods look for them there.
 
 ## Step 1: Pin the Node.js version
 
@@ -59,12 +59,12 @@ Node.js at the version in engine/node-version.txt
 
 ## Step 4: Connect the app and the script
 
-[bridge.cc](../engine/additions/src/mobile/bridge.cc) starts Node.js and carries messages both ways. It is the same for both platforms. It also contains the JavaScript module `node-js-mobile-reborn`.
+[bridge.cc](../engine/additions/src/mobile/bridge.cc) starts Node.js and carries messages both ways. It is the same for both platforms. It also contains the JavaScript module `nodejs-mobile-reborn`.
 
 ## Step 5: Wrap it for each platform
 
 - Android: [NodeRuntime.java](../platforms/android/library/src/main/java/nodejs/mobile/reborn/NodeRuntime.java) copies the script out of the app package, starts the thread and delivers messages on the main thread. Output goes to Logcat.
-- iOS: [NodeRuntime.swift](../platforms/ios/Sources/NodeRuntime.swift) does the same, and runs the script straight from the app bundle. Two files offer it to apps: [Package.swift](../Package.swift) for the Swift Package Manager and [node-js-mobile-reborn.podspec](../node-js-mobile-reborn.podspec) for CocoaPods. The second reads the address and the checksum of the framework from the first, so both always give an app the same binary.
+- iOS: [NodeRuntime.swift](../platforms/ios/Sources/NodeRuntime.swift) does the same, and runs the script straight from the app bundle. Two files offer it to apps: [Package.swift](../Package.swift) for the Swift Package Manager and [nodejs-mobile-reborn.podspec](../nodejs-mobile-reborn.podspec) for CocoaPods. The second reads the address and the checksum of the framework from the first, so both always give an app the same binary.
 
 ## Step 6: Test on a phone
 
@@ -121,4 +121,4 @@ The tests run on an Android emulator with an x86_64 processor and on an iPhone s
 
 ## Names
 
-The library is `node-js-mobile-reborn` everywhere a hyphen is allowed: the repository, the Android artifact, the Swift package, the pod and the JavaScript module. Java and Swift do not allow hyphens in names, so the Java package is `nodejs.mobile.reborn` and the Swift module is `NodeJsMobileReborn`, with both package managers.
+The library is `nodejs-mobile-reborn` everywhere a hyphen is allowed: the repository, the Android artifact, the Swift package, the pod and the JavaScript module. Java and Swift do not allow hyphens in names, so the Java package is `nodejs.mobile.reborn` and the Swift module is `NodejsMobileReborn`, with both package managers.

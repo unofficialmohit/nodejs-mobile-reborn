@@ -13,5 +13,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "node-js-mobile-reborn"
+rootProject.name = "nodejs-mobile-reborn"
 include(":library")

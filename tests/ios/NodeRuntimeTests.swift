@@ -1,6 +1,6 @@
 import XCTest
 
-import NodeJsMobileReborn
+import NodejsMobileReborn
 
 /// What nodejs-project/run.js reports.
 private struct Step: Decodable {

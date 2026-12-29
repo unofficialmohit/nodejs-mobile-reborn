@@ -12,20 +12,20 @@ let runtime: Target = releaseURL.isEmpty
     : .binaryTarget(name: "NodeMobile", url: releaseURL, checksum: releaseChecksum)
 
 let package = Package(
-    name: "node-js-mobile-reborn",
+    name: "nodejs-mobile-reborn",
     platforms: [.iOS("16.5")],
     products: [
-        .library(name: "NodeJsMobileReborn", targets: ["NodeJsMobileReborn"]),
+        .library(name: "NodejsMobileReborn", targets: ["NodejsMobileReborn"]),
     ],
     targets: [
         runtime,
         .target(
-            name: "NodeJsMobileReborn",
+            name: "NodejsMobileReborn",
             dependencies: ["NodeMobile"],
             path: "platforms/ios/Sources"),
         .testTarget(
-            name: "NodeJsMobileRebornTests",
-            dependencies: ["NodeJsMobileReborn"],
+            name: "NodejsMobileRebornTests",
+            dependencies: ["NodejsMobileReborn"],
             path: "tests",
             sources: ["ios"],
             resources: [.copy("on-device/nodejs-project")]),

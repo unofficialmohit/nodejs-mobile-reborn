@@ -214,13 +214,13 @@ puts JSON.generate(values)
     def podspec(self, *download):
         with tempfile.TemporaryDirectory() as folder:
             root = pathlib.Path(folder)
-            for file in ('Package.swift', 'VERSION', 'node-js-mobile-reborn.podspec',
+            for file in ('Package.swift', 'VERSION', 'nodejs-mobile-reborn.podspec',
                          'tools/release/set-swift-download.py'):
                 (root / file).parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy(ROOT / file, root / file)
             subprocess.run([sys.executable, root / 'tools/release/set-swift-download.py', *download],
                            check=True)
-            out = subprocess.run(['ruby', '-e', self.READ, root / 'node-js-mobile-reborn.podspec'],
+            out = subprocess.run(['ruby', '-e', self.READ, root / 'nodejs-mobile-reborn.podspec'],
                                  capture_output=True, text=True, check=True)
             return json.loads(out.stdout)
 

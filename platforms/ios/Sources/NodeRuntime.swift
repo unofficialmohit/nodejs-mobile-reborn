@@ -11,7 +11,7 @@ import os
 ///     try NodeRuntime.start(script: "main.js")
 ///     NodeRuntime.send("name", "iOS")
 ///
-/// The script talks to the app through `require('node-js-mobile-reborn')`, which
+/// The script talks to the app through `require('nodejs-mobile-reborn')`, which
 /// has the same `on` and `send`.
 public enum NodeRuntime {
     public typealias MessageListener = @MainActor @Sendable (String) -> Void

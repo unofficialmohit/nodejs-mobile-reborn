@@ -3,7 +3,7 @@
 
 #include "node_version.h"
 
-// The version of node-js-mobile-reborn, reported as process.versions.mobile.
+// The version of nodejs-mobile-reborn, reported as process.versions.mobile.
 // Node's own version stays in process.version. tools/release/bump-version.py writes
 // these lines; do not edit them by hand.
 #define NODE_MOBILE_MAJOR_VERSION 1

@@ -113,7 +113,7 @@ cat > "$framework/Info.plist" <<PLIST
 <dict>
   <key>CFBundleDevelopmentRegion</key><string>en</string>
   <key>CFBundleExecutable</key><string>NodeMobile</string>
-  <key>CFBundleIdentifier</key><string>node-js-mobile-reborn.NodeMobile</string>
+  <key>CFBundleIdentifier</key><string>nodejs-mobile-reborn.NodeMobile</string>
   <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
   <key>CFBundleName</key><string>NodeMobile</string>
   <key>CFBundlePackageType</key><string>FMWK</string>

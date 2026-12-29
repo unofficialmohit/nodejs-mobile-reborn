@@ -21,12 +21,12 @@ def main():
 Android, in the module's `build.gradle.kts` (the repository is set up once, see the README):
 
 ```kotlin
-implementation("nodejs.mobile.reborn:node-js-mobile-reborn:{version}@aar")
+implementation("nodejs.mobile.reborn:nodejs-mobile-reborn:{version}@aar")
 ```
 
 iOS, with the Swift Package Manager: set the package version to **Exact {version}** in Xcode.
 
-iOS, with CocoaPods: set `:tag => '{version}'` in the `Podfile` and run `pod update node-js-mobile-reborn`.
+iOS, with CocoaPods: set `:tag => '{version}'` in the `Podfile` and run `pod update nodejs-mobile-reborn`.
 
 Earlier releases stay as they are. An app that names an exact version changes only when you change it.''')
 

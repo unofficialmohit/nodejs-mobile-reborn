@@ -15,9 +15,9 @@ const tests = {
   },
 
   async 'The module that talks to the app'() {
-    const app = require('node-js-mobile-reborn');
+    const app = require('nodejs-mobile-reborn');
     assert.deepEqual(Object.keys(app).sort(), ['off', 'on', 'send']);
-    assert.equal((await import('node-js-mobile-reborn')).send, app.send);
+    assert.equal((await import('nodejs-mobile-reborn')).send, app.send);
     assert.throws(() => app.send('channel', { not: 'text' }), TypeError);
   },
 

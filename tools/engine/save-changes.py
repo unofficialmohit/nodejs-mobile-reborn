@@ -26,7 +26,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 ENGINE = ROOT / 'engine'
 CHANGES = ENGINE / 'changes'
 ADDITIONS = ENGINE / 'additions'
-NOBODY = {'NAME': 'node-js-mobile-reborn', 'EMAIL': 'node-js-mobile-reborn@invalid'}
+NOBODY = {'NAME': 'nodejs-mobile-reborn', 'EMAIL': 'nodejs-mobile-reborn@invalid'}
 
 
 def git(folder, *args, stdin=None, **env):

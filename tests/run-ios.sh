@@ -28,7 +28,7 @@ runtimes = [r for r in json.load(sys.stdin)["runtimes"]
 newest = max(runtimes, key=lambda r: [int(n) for n in r["version"].split(".")])
 phones = [d for d in newest["supportedDeviceTypes"] if d["productFamily"] == "iPhone"]
 print(newest["identifier"], phones[0]["identifier"])')"
-  created=$(xcrun simctl create node-js-mobile-reborn "$device" "$runtime")
+  created=$(xcrun simctl create nodejs-mobile-reborn "$device" "$runtime")
   SIMULATOR=$created
 fi
 xcrun simctl bootstatus "$SIMULATOR" -b > /dev/null
@@ -46,7 +46,7 @@ for TEST_RUNNER_ENDING in stop error; do
   TEST_RUNNER_RESULTS_FILE=$PWD/build/test-results/ios-$TEST_RUNNER_ENDING.log
   rm -f "$TEST_RUNNER_RESULTS_FILE"
   passed=true
-  xcodebuild test -scheme node-js-mobile-reborn \
+  xcodebuild test -scheme nodejs-mobile-reborn \
     -destination "platform=iOS Simulator,id=$SIMULATOR" -derivedDataPath build/ios/DerivedData || passed=
 
   # The first run is the one with the JavaScript tests.

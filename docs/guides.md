@@ -15,7 +15,7 @@ A script that never returns to the event loop, such as `while (true) {}`, cannot
 iOS suspends an app in the background and may close its listening sockets. When the app comes back, the server looks fine to the script but nobody can connect. Open it again:
 
 ```js
-const app = require('node-js-mobile-reborn');
+const app = require('nodejs-mobile-reborn');
 const server = require('node:http').createServer(handler);
 server.listen(3000, '127.0.0.1');
 

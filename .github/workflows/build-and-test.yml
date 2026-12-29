@@ -165,7 +165,7 @@ jobs:
           (cd platforms/android && ./gradlew :library:assembleRelease :library:assembleDebugAndroidTest)
           version=$(cat VERSION)
           mkdir dist
-          cp platforms/android/library/build/outputs/aar/library-release.aar "dist/node-js-mobile-reborn-$version.aar"
+          cp platforms/android/library/build/outputs/aar/library-release.aar "dist/nodejs-mobile-reborn-$version.aar"
           cp build/android/LICENSE.txt "dist/THIRD-PARTY-LICENSES.txt"
           # In the form Play Console takes, to show function names in crash reports.
           (cd build/android/symbols && zip -qr "$GITHUB_WORKSPACE/dist/android-symbols-$version.zip" .)
@@ -174,7 +174,7 @@ jobs:
           bin=$(echo "$ANDROID_HOME/ndk/$NDK_VERSION"/toolchains/llvm/prebuilt/*/bin)
           unzip -q dist/*.aar -d aar
           for abi in arm64-v8a armeabi-v7a x86_64; do
-            for lib in libnode libnode-js-mobile-reborn; do
+            for lib in libnode libnodejs-mobile-reborn; do
               test -f "aar/jni/$abi/$lib.so" || { echo "::error::$abi/$lib.so is missing"; exit 1; }
               # It would be shared with other libraries in the app, which may bring an older one.
               if "$bin/llvm-readelf" -dW "aar/jni/$abi/$lib.so" | grep 'NEEDED.*libc++_shared'; then

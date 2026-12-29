@@ -1,4 +1,4 @@
-# node-js-mobile-reborn
+# nodejs-mobile-reborn
 
 Run Node.js inside an Android or iOS app. Your script runs on its own thread in the app's process, with npm packages, `fetch`, `http`, `crypto`, SQLite, worker threads and the rest of Node.js, and exchanges messages with your Kotlin, Java or Swift code.
 
@@ -17,14 +17,14 @@ Create a folder named `nodejs-project` with your script, and run `npm install` i
 
 ```js
 // nodejs-project/main.js
-const app = require('node-js-mobile-reborn');
+const app = require('nodejs-mobile-reborn');
 
 app.on('name', (name) => {
   app.send('greeting', `Hello ${name}, this is Node.js ${process.version}`);
 });
 ```
 
-`require('node-js-mobile-reborn')` is built in, so there is nothing to install. It has three functions:
+`require('nodejs-mobile-reborn')` is built in, so there is nothing to install. It has three functions:
 
 - `on(channel, listener)` calls the listener with each message the app sends on that channel. Node.js keeps running while there is a listener.
 - `off(channel, listener)` removes it.
@@ -42,10 +42,10 @@ dependencyResolutionManagement {
         google()
         mavenCentral()
         ivy {
-            url = uri("https://github.com/unofficialmohit/node-js-mobile-reborn/releases/download")
+            url = uri("https://github.com/unofficialmohit/nodejs-mobile-reborn/releases/download")
             patternLayout { artifact("[revision]/[module]-[revision].[ext]") }
             metadataSources { artifact() }
-            content { includeModule("nodejs.mobile.reborn", "node-js-mobile-reborn") }
+            content { includeModule("nodejs.mobile.reborn", "nodejs-mobile-reborn") }
         }
     }
 }
@@ -63,7 +63,7 @@ android {
 }
 
 dependencies {
-    implementation("nodejs.mobile.reborn:node-js-mobile-reborn:1.0.0@aar")
+    implementation("nodejs.mobile.reborn:nodejs-mobile-reborn:1.0.0@aar")
 }
 ```
 
@@ -83,7 +83,7 @@ NodeRuntime.send("name", "Android")
 
 Add the library with the Swift Package Manager **or** with CocoaPods. You get the same framework and write the same code. Do not use both in one app, or it contains Node.js twice.
 
-**Swift Package Manager.** In Xcode, choose **File > Add Package Dependencies**, enter `https://github.com/unofficialmohit/node-js-mobile-reborn`, and set the rule to **Exact Version**.
+**Swift Package Manager.** In Xcode, choose **File > Add Package Dependencies**, enter `https://github.com/unofficialmohit/nodejs-mobile-reborn`, and set the rule to **Exact Version**.
 
 **CocoaPods.** Add the library to your `Podfile`, run `pod install`, and open the `.xcworkspace`:
 
@@ -92,17 +92,17 @@ platform :ios, '16.5'
 
 target 'YourApp' do
   use_frameworks! # optional: it also works without, and with linkage: :static
-  pod 'node-js-mobile-reborn',
-      :git => 'https://github.com/unofficialmohit/node-js-mobile-reborn.git', :tag => '1.0.0'
+  pod 'nodejs-mobile-reborn',
+      :git => 'https://github.com/unofficialmohit/nodejs-mobile-reborn.git', :tag => '1.0.0'
 end
 ```
 
-The address is needed because the directory of CocoaPods takes no new libraries since December 2026. To update, change the tag and run `pod update node-js-mobile-reborn`.
+The address is needed because the directory of CocoaPods takes no new libraries since December 2026. To update, change the tag and run `pod update nodejs-mobile-reborn`.
 
 Then add `nodejs-project` to the app target as a folder reference (a blue folder in Xcode), so that it is copied with its structure. In the built app the script has to be at `nodejs-project/main.js`.
 
 ```swift
-import NodeJsMobileReborn
+import NodejsMobileReborn
 
 NodeRuntime.on("greeting") { message in label.text = message }
 try NodeRuntime.start(script: "main.js")
