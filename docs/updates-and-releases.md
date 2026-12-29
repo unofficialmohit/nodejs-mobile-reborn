@@ -25,7 +25,7 @@ To follow another version, or to run it at once, open **Actions > Release > Run 
 
 The workflow opens an issue labelled `release-failed`, with a link to the log. While the issue is open, the schedule leaves that Node.js version alone. A newer one gets its own attempt.
 
-**A passing problem**, such as a download that broke off: choose **Re-run failed jobs** on the run. Finished builds are kept.
+**A passing problem**, such as a download that broke off: choose **Re-run failed jobs** on the run. Finished builds are kept. If GitHub only had no machine for a job, [retry.yml](../.github/workflows/retry.yml) does that by itself after a quarter of an hour, up to nine times, and no issue is opened.
 
 **A patch no longer fits.** The log names the patch and the files. On your computer:
 

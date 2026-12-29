@@ -17,6 +17,7 @@ cd "$(dirname -- "${BASH_SOURCE[0]}")/.."
 
 where=${1:-}
 [ $# -eq 0 ] || shift
+unset TERM # some tests of the REPL fail with "dumb", which build machines have
 tree=$PWD/build/official-tests
 case "$where" in
   # The device has no build folder. With the same path on both sides, the tests
@@ -61,7 +62,9 @@ case "$where" in
               -static-libstdc++)
     cp build/android/x86_64/libnode.so "$program/"
     "${compiler[@]}" tests/official/node.cc -L "$program" -lnode -Wl,-rpath,"\$ORIGIN" -o "$program/node"
-    native=("${compiler[@]}" -shared -fPIC)
+    # Android looks for the functions of Node.js only in libraries that the addon
+    # names itself. docs/guides.md says the same to the authors of addons.
+    native=("${compiler[@]}" -shared -fPIC -L "$program" -lnode)
     ;;
   ios)
     compiler=(xcrun -sdk iphonesimulator clang++ -target arm64-apple-ios16.5-simulator)

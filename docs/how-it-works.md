@@ -30,7 +30,7 @@ Node.js at the version in engine/node-version.txt
 
 ## Step 2: Patch Node.js
 
-[engine/changes/](../engine/changes) holds 17 patches to 21 files, applied in the order of their numbers. No file is in two patches. Each one says why it exists. They come from nodejs-mobile, were moved from Node.js 24 to 26, and were cut down: whatever Node.js 26 can do itself is gone. In short:
+[engine/changes/](../engine/changes) holds 18 patches to 22 files, applied in the order of their numbers. No file is in two patches. Each one says why it exists. They come from nodejs-mobile, were moved from Node.js 24 to 26, and were cut down: whatever Node.js 26 can do itself is gone. In short:
 
 | Area | Change |
 |---|---|
@@ -38,7 +38,7 @@ Node.js at the version in engine/node-version.txt
 | Process exit | `process.exit()` and uncaught errors stop Node.js instead of closing the app |
 | Signals | Node.js leaves the app's blocked signals alone, so Android can still report a hang |
 | V8 | No crash-signal handler for WebAssembly, and no instructions that older iPads lack |
-| Android | No user switching, workers survive environment variables that Android hides, and `os.cpus()` counts the processors |
+| Android | No user switching, workers survive environment variables that Android hides, `os.cpus()` counts the processors, and errors go to stderr like on a computer |
 | iOS | Reads the system's certificates, and gets a JavaScript replacement for WebAssembly, which `fetch` needs |
 | Language data | Keeps the rules for splitting text, without which `Intl.Segmenter` would crash the app |
 | Version | `process.versions.mobile` |

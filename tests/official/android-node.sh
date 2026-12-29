@@ -17,5 +17,6 @@ printf -v arguments '%q ' "$@"
 # stop the test itself.
 limit=70
 case "$*" in */test/wpt/*|*/test/pummel/*) limit=800 ;; esac
-exec adb shell -n "cd $folder && exec env HOME=$ANDROID_NODE/home TMPDIR=$ANDROID_NODE/tmp \
+# adb sets TERM, but run-official.sh wants it gone.
+exec adb shell -n "cd $folder && unset TERM && exec env HOME=$ANDROID_NODE/home TMPDIR=$ANDROID_NODE/tmp \
 $settings timeout -s KILL $limit $ANDROID_NODE/node $arguments"

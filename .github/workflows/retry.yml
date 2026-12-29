@@ -1,0 +1,45 @@
+# Continues a release that stopped because GitHub had no machine for one of its
+# jobs. The last job of release.yml starts this.
+#
+# It cannot do so itself, because a run has to end before it can go on. And this
+# does not wait for that event, because GitHub may not send it for a run that a
+# workflow has started, so only the first retry would be certain.
+name: Retry
+
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: The run to continue. The number is in its address.
+        required: true
+
+permissions: {}
+
+jobs:
+  retry:
+    name: Run the jobs again that got no machine
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN: ${{ inputs.run }}
+    steps:
+      - name: Give GitHub time to find a machine
+        run: sleep 900
+      - name: Continue the run
+        run: |
+          for _ in {1..30}; do
+            result=$(gh api "repos/$GH_REPO/actions/runs/$RUN" --jq '.status + " " + .conclusion') || true
+            case "$result" in
+              # Finished builds are kept.
+              'completed failure') exec gh run rerun "$RUN" --failed ;;
+              # Such as "cancelled", when somebody stopped it.
+              completed*) echo "::notice::Nothing to do, the run is $result"; exit 0 ;;
+            esac
+            sleep 60
+          done
+          echo "::error::The run has not ended"
+          exit 1

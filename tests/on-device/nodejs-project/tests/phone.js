@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { promisify } = require('node:util');
 
 const onPhone = ['android', 'ios'].includes(process.platform);
 const [, , nodeVersion, libraryVersion, timeZone] = process.argv;
@@ -57,6 +58,20 @@ const tests = {
       await new Promise((resolve) => setTimeout(resolve, 1000)); // not online yet
     }
     assert.fail(`only ${servers}`);
+  },
+
+  // Uncaught errors do not go through process.stderr either. Long ones were cut off.
+  async 'What Node.js itself writes is in Logcat, too'() {
+    if (process.platform !== 'android') return 'only on Android';
+    const { execFile } = require('node:child_process');
+    const text = `written at ${Date.now()}`.padStart(3000, '.');
+    process._rawDebug(text);
+    for (let i = 0; i < 50; i++) {
+      const { stdout } = await promisify(execFile)('logcat', ['-d', '-s', 'node'], { maxBuffer: Infinity });
+      if (stdout.includes(text)) return;
+      await new Promise((resolve) => setTimeout(resolve, 100)); // another thread passes it on
+    }
+    assert.fail('it is not there');
   },
 };
 

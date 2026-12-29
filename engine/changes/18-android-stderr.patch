@@ -1,0 +1,29 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: mohit <mohitgujjar2121@gmail.com>
+Date: Tue, 29 Dec 2026 19:43:07 +0530
+Subject: [PATCH] src: write errors to stderr on Android
+
+What Node.js writes by itself, such as an uncaught error or a warning at
+the start, did not go to stderr but straight to Logcat, under the tag
+"nodejs" and cut off if long. This library already sends stdout and
+stderr to Logcat under the tag "node", so half of the output was where
+nobody looked. A program that starts Node.js and reads its stderr got
+nothing at all.
+---
+ src/debug_utils.cc | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/src/debug_utils.cc b/src/debug_utils.cc
+index 2166e54aba..234b50524e 100644
+--- a/src/debug_utils.cc
++++ b/src/debug_utils.cc
+@@ -530,7 +530,8 @@ void FWrite(FILE* file, const std::string& str) {
+ 
+   WriteConsoleW(handle, wbuf.data(), n, nullptr, nullptr);
+   return;
+-#elif defined(__ANDROID__)
++#elif defined(__ANDROID__) && !defined(NODE_MOBILE)
++  // mobile: the library already sends stderr to Logcat, together with stdout.
+   if (file == stderr) {
+     __android_log_print(ANDROID_LOG_ERROR, "nodejs", "%s", str.data());
+     return;

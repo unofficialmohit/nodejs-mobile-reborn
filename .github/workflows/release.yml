@@ -36,6 +36,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
+      actions: read
       contents: write # pushes the release branch
       issues: read
     outputs:
@@ -73,6 +74,9 @@ jobs:
             open=$(gh issue list --label release-failed --state open --limit 100 --json title --jq '.[].title')
             if grep -qxF "Release with Node.js $node failed" <<< "$open"; then
               echo "::notice::Node.js $node failed before and its issue is still open. Close it, or start this workflow by hand, to try again."
+              release=false
+            elif [ "$(gh run list --workflow retry.yml --limit 20 --json status --jq 'any(.[]; .status != "completed")')" = true ]; then
+              echo "::notice::The last run is about to continue, see retry.yml."
               release=false
             fi
           fi
@@ -172,6 +176,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
+      actions: write # starts retry.yml
       issues: write
     env:
       GH_TOKEN: ${{ github.token }}
@@ -179,7 +184,20 @@ jobs:
       TITLE: Release with Node.js ${{ needs.prepare.outputs.node || '(unknown)' }} failed
       RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
+      # GitHub sometimes has no Mac for a job, and gives up on it after a while.
+      # Nothing is wrong then, so the run goes on later instead.
+      - name: Try again if only a machine was missing
+        id: retry
+        run: |
+          gh api --paginate "repos/$GH_REPO/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" \
+            --jq '.jobs[] | select(.conclusion | IN("success", "skipped", null) | not)
+                  | (if (.runner_id // 0) == 0 then "no machine" else "failed" end) + ": " + .name' | tee jobs.txt
+          if grep -q '^no machine' jobs.txt && ! grep -q '^failed' jobs.txt && [ "$GITHUB_RUN_ATTEMPT" -lt 10 ]; then
+            gh workflow run retry.yml --ref main -f run="$GITHUB_RUN_ID"
+            echo "again=true" >> "$GITHUB_OUTPUT"
+          fi
       - name: Open an issue
+        if: always() && steps.retry.outputs.again != 'true'
         run: |
           gh label create release-failed --description 'An automatic release did not finish' --color B60205 --force
           number=$(gh issue list --label release-failed --state open --limit 100 --json number,title \
@@ -195,7 +213,8 @@ jobs:
 
           - **prepare failed**: a patch no longer fits this Node.js version. docs/updates-and-releases.md explains how to fix it.
           - **build failed**: Node.js did not compile, or a test failed. If it was a test, the page above names it and shows the error.
-          - **It looks like a hiccup, or a job was cancelled because it got no machine**: use "Re-run failed jobs" on the page above. Finished builds are kept. GitHub gives an account only a few Macs at a time, so wait until your other projects are done with them.
+          - **It looks like a hiccup**: use "Re-run failed jobs" on the page above. Finished builds are kept.
+          - **A job was cancelled because it got no machine**: that was tried again up to nine times, unless another job failed too. GitHub gives an account only a few Macs at a time, so wait until your other projects are done with them, then use "Re-run failed jobs".
 
           The schedule will not try this Node.js version again while this issue is open. Older releases are not affected.
           BODY
