@@ -36,6 +36,11 @@ export CXX="$toolchain/bin/$triple$API-clang++"
 # same pointer size as the phone. Hence -m32 for the 32-bit ABI.
 export CC_host="${HOST_CC:-clang-19}$host_flag"
 export CXX_host="${HOST_CXX:-clang++-19}$host_flag"
+# As 32-bit programs, these tools need libatomic, but gyp links it to V8 only.
+# --no-as-needed, because gyp puts these options in front of the object files.
+if [ -n "$host_flag" ]; then
+  export LDFLAGS_host="-Wl,--push-state,--no-as-needed -latomic -Wl,--pop-state"
+fi
 export CARGO_BUILD_TARGET=$rust
 export PATH="$PATH:$toolchain/bin"
 # 16 KB pages: required by Google Play and by new 64-bit devices.

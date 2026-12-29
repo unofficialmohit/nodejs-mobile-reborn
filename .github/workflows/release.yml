@@ -166,7 +166,9 @@ jobs:
   report:
     name: Report a failure
     needs: [prepare, build, publish]
-    if: always() && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))
+    # Not needs.*.result: when a build failed and another one got no machine,
+    # neither "failure" nor "cancelled" was in it, and nobody was told.
+    if: always() && (needs.prepare.result != 'success' || (needs.prepare.outputs.release == 'true' && needs.publish.result != 'success'))
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -193,7 +195,7 @@ jobs:
 
           - **prepare failed**: a patch no longer fits this Node.js version. docs/updates-and-releases.md explains how to fix it.
           - **build failed**: Node.js did not compile, or a test failed. If it was a test, the page above names it and shows the error.
-          - **It looks like a hiccup**: use "Re-run failed jobs" on the page above. Finished builds are kept.
+          - **It looks like a hiccup, or a job was cancelled because it got no machine**: use "Re-run failed jobs" on the page above. Finished builds are kept. GitHub gives an account only a few Macs at a time, so wait until your other projects are done with them.
 
           The schedule will not try this Node.js version again while this issue is open. Older releases are not affected.
           BODY
