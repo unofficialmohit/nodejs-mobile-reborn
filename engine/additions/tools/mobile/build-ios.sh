@@ -25,7 +25,10 @@ esac
 # serves both the phone and the tools that run during the build.
 export CC=clang CXX=clang++ CC_host=clang CXX_host=clang++
 export CARGO_BUILD_TARGET=$rust
-export GYP_DEFINES="host_os=mac target_arch=arm64 iossim=$sim"
+# v8_postmortem_support adds symbols for debuggers that read core dumps, which iOS
+# does not have. The script that writes them does not see #if, so it also names
+# fields that V8 only has with WebAssembly, and that does not compile here.
+export GYP_DEFINES="host_os=mac target_arch=arm64 iossim=$sim v8_postmortem_support=0"
 
 # Every language, and every region as language_REGION.
 languages=$(awk '!/^#/ { printf ",%s", $1; for (i = 2; i <= NF; i++) printf ",%s_%s", $1, $i }' \
