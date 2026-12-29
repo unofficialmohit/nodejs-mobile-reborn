@@ -13,7 +13,7 @@ The library follows Node.js LTS. A new LTS version is picked up, built, tested a
 
 ## Your JavaScript
 
-Create a folder named `nodejs-project` with your script, and run `npm install` in it if you use packages.
+Create a folder named `nodejs-project` with your script, and run `npm install` in it if you use packages. If you write TypeScript, or use a library that is written in it, follow [these steps](docs/guides.md#typescript).
 
 ```js
 // nodejs-project/main.js
