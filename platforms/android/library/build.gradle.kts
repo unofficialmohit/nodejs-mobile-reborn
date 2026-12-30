@@ -18,6 +18,8 @@ android {
         consumerProguardFiles("consumer-rules.pro")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk { abiFilters += abis }
+        // Otherwise every app would have to use the compileSdk from above, or a newer one.
+        aarMetadata { minCompileSdk = 24 }
         externalNativeBuild {
             cmake { arguments += listOf("-DANDROID_STL=c++_static", "-DRUNTIME_DIR=$runtime") }
         }
@@ -33,7 +35,7 @@ android {
     }
 
     // The same script tests both platforms.
-    sourceSets["androidTest"].assets.srcDir("../../../tests/on-device")
+    sourceSets { getByName("androidTest").assets.directories += "../../../tests/on-device" }
 }
 
 dependencies {
