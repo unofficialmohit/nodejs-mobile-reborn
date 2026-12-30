@@ -8,8 +8,10 @@
 # The AAR also goes to Maven Central, if the secrets for that exist, see maven.yml.
 #
 # It also publishes the version in the VERSION file if that was never released.
-# That is how the first release happens, and how you make one of your own: raise
-# VERSION with tools/release/bump-version.py and push.
+# That is how the first release happens.
+#
+# To release a change of your own, start this by hand with "new_version". A version
+# that is out can never be replaced, so that takes the next free one.
 name: Release
 
 on:
@@ -24,6 +26,10 @@ on:
         description: Node.js version to build, such as v26.16.0. Empty means the newest LTS.
         required: false
         default: ''
+      new_version:
+        description: Release what is on main as a new version, even without a new Node.js
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -61,6 +67,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           NODE: ${{ inputs.node }}
+          NEW_VERSION: ${{ inputs.new_version }}
         run: |
           tools/release/find-lts.py check --node "$NODE" | tee check.txt
           current=$(sed -n 's/^current=//p' check.txt)
@@ -72,7 +79,10 @@ jobs:
             release=true update=false node=$current
           elif [ "$update" = true ]; then
             release=true node=$latest
+          elif [ "$NEW_VERSION" = true ]; then
+            release=true update=true node=$current
           else
+            echo "::notice::Nothing to do: version $(cat VERSION) with Node.js $current is released. To release what is on main, tick the box for a new version."
             release=false node=$current
           fi
           # A build that failed would fail again every six hours. The schedule
@@ -88,7 +98,7 @@ jobs:
             fi
           fi
           { echo "release=$release"; echo "update=$update"; echo "node=$node"; } | tee -a "$GITHUB_OUTPUT"
-      - name: Move to the new Node.js
+      - name: Raise the version, and move to the new Node.js if there is one
         if: steps.plan.outputs.release == 'true' && steps.plan.outputs.update == 'true'
         run: tools/engine/update-node.sh "${{ steps.plan.outputs.node }}" "$RUNNER_TEMP/node"
       - name: Push the release branch
@@ -99,7 +109,7 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add -A
-          git diff --cached --quiet || git commit -m "Update Node.js to ${{ steps.plan.outputs.node }} (version $version)"
+          git diff --cached --quiet || git commit -m "Version $version, on Node.js ${{ steps.plan.outputs.node }}"
           git push --force origin "HEAD:refs/heads/release/$version"
           { echo "version=$version"; echo "sha=$(git rev-parse HEAD)"; } >> "$GITHUB_OUTPUT"
 

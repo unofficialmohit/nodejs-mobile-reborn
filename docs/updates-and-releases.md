@@ -107,7 +107,11 @@ The first time, this downloads the source of Node.js to `build/official-tests/`,
 
 ## Releasing a change of your own
 
-Raise the version first, because it is compiled into Node.js:
+Push the change to `main`. Then open **Actions > Release > Run workflow**, tick **Release what is on main as a new version**, and start it. It raises the last number, so 1.0.0 becomes 1.0.1, and then builds, tests and publishes everything, also on Maven Central. All of Node.js is compiled again, because the version is a part of it. That takes hours.
+
+A version that is out is never replaced. Maven Central does not allow it, and an app that names a version has to get the same library every time.
+
+To raise another number or to describe the change in `CHANGELOG.md`, prepare the version on your computer. The push starts the release:
 
 ```sh
 tools/release/bump-version.py patch         # or minor, or major
@@ -116,7 +120,7 @@ tools/engine/save-changes.py build/node-source    # updates engine/source-hash.t
 rm -rf build/node-source
 ```
 
-Describe the change in `CHANGELOG.md`, commit and push. Do the last three commands after any change in `engine/additions/`, too.
+Do the last three commands after any change in `engine/additions/`, too.
 
 ## Maven Central
 

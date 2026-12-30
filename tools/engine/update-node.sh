@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Move the library to another Node.js release: sets the new version, raises the
 # library's minor version by one, and carries the patches over to the new
-# source. Nothing is committed.
+# source. With the Node.js it already has, only the last number of the library's
+# version goes up. Nothing is committed.
 #
 # Usage: tools/engine/update-node.sh v26.16.0 [folder]      # default build/node-source
 #
@@ -21,7 +22,9 @@ if [ -e "$SOURCE" ]; then
 fi
 
 read -r -a taken <<< "$(git -C "$ROOT" tag --list | tr '\n' ' ')"
-version=$("$ROOT/tools/release/bump-version.py" minor --node "$NODE" ${taken[0]:+--taken "${taken[@]}"})
+part=minor
+[ "$NODE" != "$(cat "$ROOT/engine/node-version.txt")" ] || part="patch"
+version=$("$ROOT/tools/release/bump-version.py" "$part" --node "$NODE" ${taken[0]:+--taken "${taken[@]}"})
 echo "Version $version, on Node.js $NODE"
 
 ANY_HASH=1 "$ROOT/tools/engine/get-source.sh" --light "$SOURCE"
