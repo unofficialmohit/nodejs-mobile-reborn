@@ -11,9 +11,10 @@
 # the hash of the source they came from: a change that only touches the Java or
 # Swift code is quick.
 #
-# Only one Mac is available at a time. So the jobs that need one follow each other:
-# the build for devices, the one for the simulator, ios-library, and
-# ios-official-tests. The Android jobs run on Linux at the same time.
+# Every job here runs on Linux, also those for iOS. GitHub has too few Macs, and
+# cancels a job that waits for one longer than 15 minutes. So the jobs for iOS call
+# tools/release/run-on-mac.py. It lets a Mac do the work in a run of mac.yml, and
+# asks again until there is one.
 name: Build and test
 
 on:
@@ -33,6 +34,10 @@ permissions:
 env:
   REF: ${{ inputs.ref || github.sha }}
   NDK_VERSION: 29.0.14206865 # same as in platforms/android/library/build.gradle.kts
+  # Downloads from GitHub hang now and then. With these, git gives up after a
+  # minute without data, and actions/checkout tries again.
+  GIT_HTTP_LOW_SPEED_LIMIT: 1000
+  GIT_HTTP_LOW_SPEED_TIME: 60
 
 jobs:
   patches:
@@ -41,6 +46,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
+        timeout-minutes: 10
         with:
           ref: ${{ env.REF }}
       - uses: actions/setup-node@v7
@@ -74,6 +80,7 @@ jobs:
           - { abi: x86_64, rust: x86_64-linux-android }
     steps:
       - uses: actions/checkout@v7
+        timeout-minutes: 10
         with:
           ref: ${{ env.REF }}
       - id: cache
@@ -93,6 +100,7 @@ jobs:
           rustup target add ${{ matrix.rust }}
       - name: Build
         if: steps.cache.outputs.cache-hit != 'true'
+        timeout-minutes: 320 # it takes 2 hours, and 3 for armeabi-v7a
         run: |
           tools/engine/get-source.sh
           cd build/node-source
@@ -106,38 +114,40 @@ jobs:
   ios:
     name: Node.js for iOS ${{ matrix.slice }}
     needs: patches
-    runs-on: macos-26
-    timeout-minutes: 350
+    # GitHub lets no pull request from a copy of this repository start mac.yml.
+    if: ${{ !github.event.pull_request.head.repo.fork }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    permissions:
+      actions: write # starts mac.yml
+      checks: read # shows here what failed there
+      contents: read
     strategy:
       fail-fast: false
-      max-parallel: 1 # there is one Mac
       matrix:
-        include:
-          - { slice: device, rust: aarch64-apple-ios }
-          - { slice: simulator, rust: aarch64-apple-ios-sim }
+        slice: [device, simulator]
     steps:
       - uses: actions/checkout@v7
+        timeout-minutes: 10
         with:
           ref: ${{ env.REF }}
+      # A finished build needs no Mac.
       - id: cache
-        uses: actions/cache@v6
+        uses: actions/cache/restore@v6
         with:
           path: build/ios
           key: ios-${{ matrix.slice }}-${{ hashFiles('engine/source-hash.txt') }}
-      - name: Build
+          lookup-only: true
+      - name: Build on a Mac
+        id: mac
         if: steps.cache.outputs.cache-hit != 'true'
-        run: |
-          rustup target add ${{ matrix.rust }}
-          tools/engine/get-source.sh
-          cd build/node-source
-          tools/mobile/build-ios.sh ${{ matrix.slice }} "$GITHUB_WORKSPACE/build/ios"
-      # As a tar file, because artifacts lose the executable bit.
-      - run: tar -C build/ios -cf ios-${{ matrix.slice }}.tar .
-      - uses: actions/upload-artifact@v7
-        with:
-          name: ios-${{ matrix.slice }}
-          path: ios-${{ matrix.slice }}.tar
-          if-no-files-found: error
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: tools/release/run-on-mac.py ${{ matrix.slice }}
+      # tools/release/retry-release.py knows this name, and that of the step above.
+      - name: Continue later
+        if: steps.mac.outputs.waiting == 'true'
+        run: exit 1
 
   android-library:
     name: Android library
@@ -146,6 +156,7 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
+        timeout-minutes: 10
         with:
           ref: ${{ env.REF }}
       - uses: actions/download-artifact@v8
@@ -196,6 +207,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Test on an emulator
+        timeout-minutes: 30 # it takes 2
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 30
@@ -225,6 +237,7 @@ jobs:
     timeout-minutes: 350
     steps:
       - uses: actions/checkout@v7
+        timeout-minutes: 10
         with:
           ref: ${{ env.REF }}
       - uses: actions/download-artifact@v8
@@ -244,6 +257,7 @@ jobs:
       # The tests are in the same folder on the computer and on the device.
       - run: sudo mkdir -p -m 777 /data/local/tmp
       - name: Test on an emulator
+        timeout-minutes: 200 # it takes 24
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 30
@@ -263,77 +277,45 @@ jobs:
           if-no-files-found: ignore
           overwrite: true
 
-  ios-library:
-    name: iOS library
+  ios-tests:
+    name: ${{ matrix.name }}
     needs: ios
-    runs-on: macos-26
-    timeout-minutes: 60
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    permissions:
+      actions: write # starts mac.yml
+      checks: read # shows here what failed there
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { job: library, name: iOS library, results: release-ios, log: test-results-ios }
+          - { job: official-tests, name: Tests of Node.js itself on iOS, results: official-tests-ios, log: official-tests-ios }
     steps:
       - uses: actions/checkout@v7
+        timeout-minutes: 10
         with:
           ref: ${{ env.REF }}
-      - uses: actions/download-artifact@v8
+      - name: Test on a Mac
+        id: mac
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: tools/release/run-on-mac.py ${{ matrix.job }}
+      # tools/release/retry-release.py knows this name, and that of the step above.
+      - name: Continue later
+        if: steps.mac.outputs.waiting == 'true'
+        run: exit 1
+      - uses: actions/upload-artifact@v7
         with:
-          pattern: ios-*
-          merge-multiple: true
-      - name: Combine device and simulator
-        run: |
-          mkdir -p build/ios dist
-          tar -C build/ios -xf ios-device.tar
-          tar -C build/ios -xf ios-simulator.tar
-          xcodebuild -create-xcframework \
-            -framework build/ios/device/NodeMobile.framework \
-            -framework build/ios/simulator/NodeMobile.framework \
-            -output build/ios/NodeMobile.xcframework
-          for binary in build/ios/NodeMobile.xcframework/*/NodeMobile.framework/NodeMobile; do
-            count=$(nm -gU "$binary" | grep -c ' T _napi_' || true)
-            echo "$binary: $count Node-API functions"
-            [ "$count" -gt 100 ] || { echo "::error::$binary does not export Node-API"; exit 1; }
-            # The App Store refuses apps with a framework that lacks this.
-            plutil -lint "$(dirname "$binary")/PrivacyInfo.xcprivacy"
-          done
-          ditto -c -k --keepParent build/ios/NodeMobile.xcframework "dist/NodeMobile-$(cat VERSION).xcframework.zip"
-      - name: Test on a simulator
-        run: tests/run-ios.sh
-      - name: Install it with CocoaPods
-        run: tests/run-cocoapods.sh
+          name: ${{ matrix.results }}
+          path: build/mac/${{ matrix.results }}
+          if-no-files-found: error
+          overwrite: true
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: test-results-ios
-          path: build/test-results
-          if-no-files-found: ignore
-          overwrite: true
-      - uses: actions/upload-artifact@v7
-        with:
-          name: release-ios
-          path: dist
-          if-no-files-found: error
-
-  ios-official-tests:
-    name: Tests of Node.js itself on iOS
-    # After ios-library only because there is one Mac, so also when that failed.
-    needs: [ios, ios-library]
-    if: ${{ !cancelled() && needs.ios.result == 'success' }}
-    runs-on: macos-26
-    timeout-minutes: 350
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ env.REF }}
-      - uses: actions/download-artifact@v8
-        with:
-          name: ios-simulator
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: engine/node-version.txt
-      - run: mkdir -p build/ios && tar -C build/ios -xf ios-simulator.tar
-      - name: Test on a simulator
-        run: tests/run-official.sh ios
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: official-tests-ios
-          path: build/test-results
+          name: ${{ matrix.log }}
+          path: build/mac/${{ matrix.log }}
           if-no-files-found: ignore
           overwrite: true

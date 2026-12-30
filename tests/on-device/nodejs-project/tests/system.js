@@ -32,8 +32,9 @@ module.exports = {
         assert.equal(require('node:net').isIP(address), family === 'IPv4' ? 4 : 6);
       }
     }
-    assert.equal(os.userInfo().uid, process.getuid());
     assert.equal(typeof process.getgid(), 'number');
+    // The iOS simulator does not know the user of the Mac, and os.userInfo() throws.
+    if (!process.env.SIMULATOR_ROOT) assert.equal(os.userInfo().uid, process.getuid());
   },
 
   async 'Measuring time'() {

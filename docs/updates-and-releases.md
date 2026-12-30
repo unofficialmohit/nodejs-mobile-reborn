@@ -23,9 +23,11 @@ To follow another version, or to run it at once, open **Actions > Release > Run 
 
 ## When an update fails
 
-The workflow opens an issue labelled `release-failed`, with a link to the log. While the issue is open, the schedule leaves that Node.js version alone. A newer one gets its own attempt.
+A job that fails gets a second try by itself, after a quarter of an hour. If it fails again, the workflow opens an issue labelled `release-failed`, with a link to the log. While the issue is open, the schedule leaves that Node.js version alone. A newer one gets its own attempt.
 
-**A passing problem**, such as a download that broke off: choose **Re-run failed jobs** on the run. Finished builds are kept. If GitHub only had no machine for a job, [retry.yml](../.github/workflows/retry.yml) does that by itself after a quarter of an hour, up to nine times, and no issue is opened.
+**A passing problem**, such as a download that broke off twice: choose **Re-run failed jobs** on the run. Finished builds are kept.
+
+**GitHub has no Mac.** That is not a failure, and nobody has to do anything. The jobs for iOS ask for one again and again, and their log says which try it is. After almost six hours, which is as long as a job may run, they end with the step "Continue later", and the release goes on by itself a quarter of an hour later. Only after ten rounds of that does it open an issue.
 
 **A patch no longer fits.** The log names the patch and the files. On your computer:
 
@@ -62,7 +64,7 @@ The build fails and nothing is released. On the page of the workflow run on GitH
 
 - **The summary**, below the list of jobs. It names every failed test, with its file, line and error.
 - **Annotations**, the same errors in short. In a pull request they also appear at the line of the test.
-- **The log** of the job, with the result of every test. Below a failure on Android are the last lines that Node.js and Android wrote.
+- **The log** of the job, with the result of every test. Below a failure on Android are the last lines that Node.js and Android wrote. The log for iOS is in a run of its own, in the workflow **Mac**. The job for iOS links to it.
 - **Artifacts** named `test-results-android` and `test-results-ios`, with the complete logs and, for iOS, the crash reports. `official-tests-android` and `official-tests-ios` have the output of every test of Node.js itself that did not pass.
 
 "Node.js crashed, hung or stopped during this test" means that the whole app died there, so the tests after it did not run.
@@ -117,5 +119,6 @@ Describe the change in `CHANGELOG.md`, commit and push. Do the last three comman
 
 ## Good to know
 
+- To stop a release, cancel its run. A Mac that is at work goes on, and the next release uses what it builds. To stop that too, cancel the run of the workflow **Mac**.
 - GitHub turns off schedules in a public repository after 60 days without activity. Every release counts as activity. GitHub sends an email first, and the Actions page has a button to turn it on again.
 - A new LTS line is the update most likely to need work by hand. The next one is Node.js 27, planned for October 2027.

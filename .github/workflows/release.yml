@@ -2,7 +2,7 @@
 #
 # Every six hours it looks for a new Node.js LTS release. When there is one, it
 # moves the patches over, raises the minor version by one, builds and tests
-# everything, and publishes a new release. If any step fails, nothing is
+# everything, and publishes a new release. If a job fails twice, nothing is
 # published and an issue says what went wrong.
 #
 # It also publishes the version in the VERSION file if that was never released.
@@ -26,6 +26,10 @@ on:
 permissions:
   contents: read
 
+env:
+  GIT_HTTP_LOW_SPEED_LIMIT: 1000 # see build-and-test.yml
+  GIT_HTTP_LOW_SPEED_TIME: 60
+
 # One at a time. A later run waits and then finds nothing left to do.
 concurrency:
   group: release
@@ -46,6 +50,7 @@ jobs:
       sha: ${{ steps.commit.outputs.sha }}
     steps:
       - uses: actions/checkout@v7
+        timeout-minutes: 10
         with:
           ref: main
           fetch-depth: 0 # with all tags, to know which versions exist
@@ -100,6 +105,10 @@ jobs:
     name: Build
     needs: prepare
     if: needs.prepare.outputs.release == 'true'
+    permissions: # what the jobs in there ask for
+      actions: write
+      checks: read
+      contents: read
     uses: ./.github/workflows/build-and-test.yml
     with:
       ref: ${{ needs.prepare.outputs.sha }}
@@ -117,6 +126,7 @@ jobs:
       NODE: ${{ needs.prepare.outputs.node }}
     steps:
       - uses: actions/checkout@v7
+        timeout-minutes: 10
         with:
           ref: ${{ needs.prepare.outputs.sha }}
           fetch-depth: 0
@@ -147,11 +157,13 @@ jobs:
         run: |
           (cd "$RUNNER_TEMP/dist" && sha256sum -- * > SHA256SUMS.txt)
           tools/release/write-notes.py > "$RUNNER_TEMP/notes.md"
-          # Left over when an earlier attempt broke off. A published release is
-          # never touched: creating it again fails, as it should.
-          if [ "$(gh release view "$VERSION" --json isDraft --jq .isDraft 2> /dev/null)" = true ]; then
-            gh release delete "$VERSION" --yes
-          fi
+          case "$(gh release view "$VERSION" --json isDraft --jq .isDraft 2> /dev/null || true)" in
+            # Left over when an earlier attempt broke off.
+            true) gh release delete "$VERSION" --yes ;;
+            # The earlier attempt got further, and only the main branch is not up to
+            # date. A published release is never touched.
+            false) git fetch origin "refs/tags/$VERSION"; git reset --hard FETCH_HEAD; exit 0 ;;
+          esac
           # The tag appears together with the files, when the draft is published.
           gh release create "$VERSION" "$RUNNER_TEMP"/dist/* --draft \
             --target "$(git rev-parse HEAD)" \
@@ -174,9 +186,10 @@ jobs:
     # neither "failure" nor "cancelled" was in it, and nobody was told.
     if: always() && (needs.prepare.result != 'success' || (needs.prepare.outputs.release == 'true' && needs.publish.result != 'success'))
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 90
     permissions:
       actions: write # starts retry.yml
+      contents: read
       issues: write
     env:
       GH_TOKEN: ${{ github.token }}
@@ -184,18 +197,11 @@ jobs:
       TITLE: Release with Node.js ${{ needs.prepare.outputs.node || '(unknown)' }} failed
       RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
-      # GitHub sometimes has no Mac for a job, and gives up on it after a while.
-      # Nothing is wrong then, so the run goes on later instead.
-      - name: Try again if only a machine was missing
+      - uses: actions/checkout@v7
+        timeout-minutes: 10
+      - name: Go on later, if that can help
         id: retry
-        run: |
-          gh api --paginate "repos/$GH_REPO/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" \
-            --jq '.jobs[] | select(.conclusion | IN("success", "skipped", null) | not)
-                  | (if (.runner_id // 0) == 0 then "no machine" else "failed" end) + ": " + .name' | tee jobs.txt
-          if grep -q '^no machine' jobs.txt && ! grep -q '^failed' jobs.txt && [ "$GITHUB_RUN_ATTEMPT" -lt 10 ]; then
-            gh workflow run retry.yml --ref main -f run="$GITHUB_RUN_ID"
-            echo "again=true" >> "$GITHUB_OUTPUT"
-          fi
+        run: tools/release/retry-release.py
       - name: Open an issue
         if: always() && steps.retry.outputs.again != 'true'
         run: |
@@ -213,8 +219,8 @@ jobs:
 
           - **prepare failed**: a patch no longer fits this Node.js version. docs/updates-and-releases.md explains how to fix it.
           - **build failed**: Node.js did not compile, or a test failed. If it was a test, the page above names it and shows the error.
-          - **It looks like a hiccup**: use "Re-run failed jobs" on the page above. Finished builds are kept.
-          - **A job was cancelled because it got no machine**: that was tried again up to nine times, unless another job failed too. GitHub gives an account only a few Macs at a time, so wait until your other projects are done with them, then use "Re-run failed jobs".
+          - **It looks like a hiccup**: it had a second try already, but "Re-run failed jobs" on the page above starts another one. Finished builds are kept.
+          - **A job for iOS ended with "Continue later"**: GitHub had no Mac for it, for days. "Re-run failed jobs" goes on waiting.
 
           The schedule will not try this Node.js version again while this issue is open. Older releases are not affected.
           BODY

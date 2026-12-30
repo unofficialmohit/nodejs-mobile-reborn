@@ -18,7 +18,7 @@ Node.js at the version in engine/node-version.txt
 | `engine/` | Which Node.js this is, and everything we change in it |
 | `platforms/` | The Android and iOS libraries that apps use |
 | `tools/engine/` | Get the source, apply the changes, save them, move to another Node.js |
-| `tools/release/` | Find a new LTS version, raise our version, write the release notes |
+| `tools/release/` | Find a new LTS version, raise our version, write the release notes, get a Mac at GitHub, go on after a failure |
 | `tests/` | The JavaScript tests, the commands that run them on a phone or a computer, the iOS test, and tests of the tools |
 | `build/` | The downloaded source and all results. Not in git, safe to delete |
 
@@ -116,8 +116,9 @@ The tests run on an Android emulator with an x86_64 processor and on an iPhone s
 
 ## Step 7: Build and release on GitHub
 
-- [build-and-test.yml](../.github/workflows/build-and-test.yml) first runs the JavaScript tests on ordinary Node.js, which takes seconds and finds a test that does not fit a new version. Then it compiles the three Android and two iOS variants, packages them, and runs both sets of tests from step 6. Everything for iOS runs one job after the other, because only one Mac is available. The Android jobs run on Linux at the same time.
-- [release.yml](../.github/workflows/release.yml) looks for a new Node.js LTS every six hours and does everything above for it. [updates-and-releases.md](updates-and-releases.md) describes that.
+- [build-and-test.yml](../.github/workflows/build-and-test.yml) first runs the JavaScript tests on ordinary Node.js, which takes seconds and finds a test that does not fit a new version. Then it compiles the three Android and two iOS variants, packages them, and runs both sets of tests from step 6. All its jobs run on Linux. Those for iOS only wait there for the next workflow.
+- [mac.yml](../.github/workflows/mac.yml) does the work that needs a Mac. GitHub often has none, and then cancels the job after 15 minutes. So [run-on-mac.py](../tools/release/run-on-mac.py) starts it and asks again until there is one, while the release waits.
+- [release.yml](../.github/workflows/release.yml) looks for a new Node.js LTS every six hours and does everything above for it. If a job fails, [retry.yml](../.github/workflows/retry.yml) runs it once more. [updates-and-releases.md](updates-and-releases.md) describes that.
 
 ## Names
 

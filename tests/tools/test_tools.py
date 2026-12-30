@@ -1,13 +1,17 @@
 """Tests for the tools that decide what to release, and for the one that reports test results."""
+import contextlib
 import importlib.util
+import io
 import json
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 TOOLS = ROOT / 'tools/release'
@@ -357,6 +361,245 @@ data['asked'].append([node, names]); state.write_text(json.dumps(data))
                               'phone'], capture_output=True, text=True)
         self.assertEqual(out.returncode, 1)
         self.assertIn('test/brand-new is new', out.stderr)
+
+
+
+class GitHub:
+    """Stands in for GitHub and for the clock, so that hours pass at once.
+
+    What happens to each try is given: none (no Mac), works, fails, stopped (by a
+    person), or endless.
+    """
+    MINUTES = {'none': 15, 'works': 40, 'fails': 40, 'stopped': 10, 'endless': 10000}
+
+    def __init__(self, tool, tries):
+        self.tool, self.tries = tool, list(tries)
+        self.now = 0
+        self.runs = {}  # number: [title, [(when, what) for each try]]
+        self.requests = []
+        self.silent = lambda: False  # whether it is out of order
+        self.says_which = True  # whether it says the number of a new run
+
+    def time(self):
+        return self.now
+
+    def sleep(self, seconds):
+        self.now += seconds
+
+    def begin(self, title, what=None):
+        self.runs[100 + len(self.runs)] = [title, [(self.now, what or self.tries.pop(0))]]
+        return max(self.runs)
+
+    def ask(self, path, send=None):
+        if self.silent():
+            raise self.tool.NoAnswer('HTTP 502')
+        path = path.split('?')[0]
+        if send is not None:
+            self.requests.append(path)
+        if path == 'actions/workflows/mac.yml/runs':
+            # A new run is not in the list at once.
+            return {'workflow_runs': [{'id': run, 'display_title': title} for run, (title, tries) in self.runs.items()
+                                      if self.now - tries[0][0] > 90]}
+        if path == 'actions/workflows/mac.yml/dispatches':
+            run = self.begin(send['inputs']['title'])
+            return {'workflow_run_id': run} if self.says_which and send.get('return_run_details') else {}
+        if path.startswith('check-runs/'):
+            return [{'path': '.github', 'start_line': 1, 'annotation_level': 'failure', 'title': '',
+                     'message': 'Process completed with exit code 1.'},
+                    {'path': 'tests/x.js', 'start_line': 7, 'annotation_level': 'failure', 'title': 'iOS: x',
+                     'message': 'It is not y'}]
+        run = int(path.split('/')[2])
+        tries = self.runs[run][1]
+        when, what = tries[-1]
+        minutes = (self.now - when) / 60
+        over = minutes >= self.MINUTES[what]
+        if path.endswith('/rerun-failed-jobs'):
+            if not over:
+                raise self.tool.NoAnswer('This workflow is already running (HTTP 403)')
+            tries.append((self.now, self.tries.pop(0)))
+            return {}
+        if path.endswith('/jobs'):
+            mac = what != 'none' and minutes > 5
+            return {'jobs': [{'id': 1, 'name': 'Build', 'runner_id': 7 if mac else 0},
+                             {'id': 2, 'name': 'Something else', 'runner_id': None}]}
+        return {'run_attempt': len(tries), 'status': 'completed' if over else 'queued' if minutes < 5 else 'in_progress',
+                'conclusion': {'works': 'success', 'stopped': 'cancelled'}.get(what, 'failure') if over else None}
+
+
+class RunOnMac(unittest.TestCase):
+    def github(self, *tries):
+        self.tool = load('run-on-mac')
+        github = GitHub(self.tool, tries)
+        self.tool.ask = github.ask
+        return github
+
+    def watch(self, github, job='library'):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            run, result = self.tool.watch(job, 'A title', 'a' * 40, 'https://example.org/', clock=github)
+        self.out = out.getvalue()
+        return run, result
+
+    def started(self, github):
+        return sum(1 for path in github.requests if path.endswith('dispatches'))
+
+    def test_a_mac_at_once(self):
+        github = self.github('works')
+        self.assertEqual(self.watch(github), (100, 'done'))
+        self.assertEqual(self.out.splitlines(), [
+            'This happens on a Mac: https://example.org/100', 'Try 1: waiting for a Mac',
+            'Try 1: a Mac is working on it', 'Try 1: done'])
+
+    def test_it_asks_until_there_is_a_mac(self):
+        github = self.github(*['none'] * 9, 'works')
+        self.assertEqual(self.watch(github), (100, 'done'))
+        self.assertEqual((self.started(github), len(github.requests)), (1, 10))
+        self.assertLess(github.now, (9 * 17 + 45) * 60, 'it lost time between the tries')
+
+    def test_a_failure_gets_one_more_try(self):
+        # In a new run, because a run that is repeated has the old mac.yml.
+        github = self.github('fails', 'works')
+        self.assertEqual(self.watch(github), (101, 'done'))
+        self.assertLess(github.now, 85 * 60, 'it lost time between the tries')
+
+    def test_it_fails_after_two_failures_and_says_why(self):
+        github = self.github('none', 'fails', 'none', 'none', 'fails')
+        self.assertEqual(self.watch(github), (101, 'failed'))
+        self.assertIn('::error file=tests/x.js,line=7,title=iOS%3A x::It is not y', self.out)
+        self.assertNotIn('Process completed', self.out)
+
+    def test_a_person_can_stop_it(self):
+        self.assertEqual(self.watch(self.github('none', 'stopped')), (100, 'failed'))
+
+    def test_it_goes_on_with_a_run_from_before(self):
+        # The number of the run that does it: the one from before, or a new one.
+        for before, tries, expected in (('works', [], 100), ('none', ['works'], 100),
+                                        ('fails', ['works'], 102), ('stopped', ['works'], 102)):
+            for minutes in (2, 60):
+                # The try from before has just begun, or it is over.
+                if minutes == 2 and before in ('fails', 'stopped'):
+                    continue
+                with self.subTest(before=before, minutes=minutes):
+                    github = self.github(*tries)
+                    github.begin('A title', before)
+                    github.begin('Another title', 'endless')
+                    github.sleep(minutes * 60)
+                    self.assertEqual(self.watch(github), (expected, 'done'))
+
+    def test_a_failure_from_before_does_not_count(self):
+        github = self.github('fails', 'works')
+        github.begin('A title', 'fails')
+        github.sleep(3600)
+        self.assertEqual(self.watch(github), (102, 'done'))
+
+    def test_a_build_that_is_gone_is_made_again(self):
+        github = self.github('works')
+        github.begin('A title', 'works')
+        github.sleep(3600)
+        self.assertEqual(self.watch(github, 'device'), (101, 'done'))
+
+    def test_github_can_be_out_of_order(self):
+        # For an hour, and that three times.
+        github = self.github(*['none'] * 4, 'works')
+        github.silent = lambda: github.now % 5400 > 1800
+        self.assertEqual(self.watch(github), (100, 'done'))
+        github = self.github()
+        github.silent = lambda: True
+        with self.assertRaises(self.tool.Failed):
+            self.watch(github)
+        self.assertLess(github.now, 2 * 3600)
+
+    def test_github_does_not_say_which_run_it_started(self):
+        github = self.github('none', 'fails', 'works')
+        github.says_which = False
+        self.assertEqual(self.watch(github), (101, 'done'))
+        self.assertEqual(self.started(github), 2)
+
+    def test_it_gives_up_before_github_stops_it(self):
+        for tries in (['endless'], ['none'] * 30):
+            github = self.github(*tries)
+            self.assertEqual(self.watch(github), (100, 'waiting'))
+            self.assertLess(github.now, 345 * 60)
+
+    def test_no_run_has_more_tries_than_github_allows(self):
+        github = self.github(*['none'] * 3, 'works')
+        self.tool.MOST_ATTEMPTS = 3
+        self.assertEqual(self.watch(github), (101, 'done'))
+
+    def test_the_workflows_use_the_same_names(self):
+        workflows = ROOT / '.github/workflows'
+        mac, build = ((workflows / f'{name}.yml').read_text() for name in ('mac', 'build-and-test'))
+        names = list(load('run-on-mac').NAMES)
+        self.assertEqual(re.search(r'options: \[(.*)\]', mac)[1].split(', '), names)
+        self.assertEqual(set(re.findall(r"inputs\.job == '([\w-]+)'", mac)), set(names))
+        for artifact in ('release-ios', 'test-results-ios', 'official-tests-ios'):
+            self.assertIn(f'name: {artifact}\n', mac)
+            self.assertIn(artifact, build)
+        # retry-release.py recognizes these steps.
+        steps = re.findall(r'- name: (.*)\n(?:        .*\n)*?        run: tools/release/run-on-mac.py', build)
+        self.assertEqual(len(steps), build.count('run: tools/release/run-on-mac.py'))
+        for step in steps:
+            self.assertTrue(step.endswith(' on a Mac'), step)
+        self.assertEqual(build.count('- name: Continue later\n'), len(steps))
+
+
+
+class RetryRelease(unittest.TestCase):
+    # As GitHub describes them.
+    WORKED = {'conclusion': 'success', 'runner_id': 7}
+    SKIPPED = {'conclusion': 'skipped', 'runner_id': None}
+    RUNNING = {'conclusion': None, 'runner_id': 7}
+    NO_MACHINE = {'conclusion': 'cancelled', 'runner_id': 0}
+    STOPPED = {'conclusion': 'cancelled', 'runner_id': 7, 'step': 'Build'}
+    FAILED = {'conclusion': 'failure', 'runner_id': 7, 'step': 'Install the NDK'}
+    NO_MAC_YET = {'conclusion': 'failure', 'runner_id': 7, 'step': 'Continue later'}
+    FAILED_ON_MAC = {'conclusion': 'failure', 'runner_id': 7, 'step': 'Test on a Mac'}
+
+    def goes_on(self, *attempts, number=None):
+        """Return whether it goes on after these attempts, each a list of what happened to its jobs."""
+        tool = load('retry-release')
+        number = number or len(attempts)
+        sent = []
+
+        def ask(path, send=None):
+            if send is not None:
+                sent.append((path, send))
+                return {}
+            attempt = attempts[int(path.split('/')[4]) - number - 1]
+            return {'jobs': [{'name': f'Job {n}', 'conclusion': job['conclusion'], 'runner_id': job['runner_id'],
+                              'steps': [{'name': 'Set up job', 'conclusion': 'success'},
+                                        {'name': job['step'], 'conclusion': job['conclusion']}] if 'step' in job else []}
+                             for n, job in enumerate(attempt)]}
+
+        tool.ask = ask
+        with tempfile.NamedTemporaryFile('r') as output, contextlib.redirect_stdout(io.StringIO()), \
+                unittest.mock.patch.dict(os.environ, {'GITHUB_RUN_ID': '42', 'GITHUB_RUN_ATTEMPT': str(number),
+                                                      'GITHUB_OUTPUT': output.name}):
+            tool.main()
+            again = output.read()
+        self.assertEqual((again, sent), ('again=true\n', [
+            ('actions/workflows/retry.yml/dispatches', {'ref': 'main', 'inputs': {'run': '42'}})]) if sent else ('', []))
+        return bool(sent)
+
+    def test_a_missing_machine_is_no_failure(self):
+        for missing in (self.NO_MACHINE, self.NO_MAC_YET):
+            attempt = [self.WORKED, missing, self.SKIPPED, self.RUNNING]
+            self.assertTrue(self.goes_on(attempt))
+            self.assertTrue(self.goes_on(attempt, attempt, attempt))
+            self.assertTrue(self.goes_on(attempt, attempt, number=9))
+            self.assertFalse(self.goes_on(attempt, attempt, number=10))
+
+    def test_a_job_may_fail_once(self):
+        self.assertTrue(self.goes_on([self.FAILED, self.WORKED]))
+        self.assertFalse(self.goes_on([self.FAILED, self.WORKED], [self.FAILED, self.WORKED]))
+        self.assertTrue(self.goes_on([self.FAILED, self.NO_MAC_YET], [self.WORKED, self.FAILED]))
+        self.assertFalse(self.goes_on([self.FAILED, self.NO_MACHINE], [self.FAILED, self.NO_MACHINE]))
+
+    def test_a_job_on_a_mac_had_its_second_try(self):
+        self.assertFalse(self.goes_on([self.FAILED_ON_MAC, self.NO_MACHINE]))
+
+    def test_what_a_person_stopped_stays_stopped(self):
+        self.assertFalse(self.goes_on([self.STOPPED, self.NO_MACHINE, self.WORKED]))
 
 
 if __name__ == '__main__':

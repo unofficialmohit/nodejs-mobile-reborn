@@ -1,0 +1,169 @@
+# The work that needs a Mac, one job in each run. The jobs for iOS in
+# build-and-test.yml start this through tools/release/run-on-mac.py, which explains
+# why. Nobody has to start it by hand.
+#
+# It always runs on the main branch, because every other branch can use the builds
+# that are kept there. The commit to work on is an input.
+#
+# The long steps have a time limit of their own. A step that takes too long has
+# failed, and gets another try. When a whole job takes too long, it looks as if a
+# person had stopped it.
+name: Mac
+run-name: ${{ inputs.title }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      job:
+        description: What to do
+        type: choice
+        options: [device, simulator, library, official-tests]
+        required: true
+      commit:
+        description: The commit to do it with
+        required: true
+      title:
+        description: The name of the run, by which it is found again
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  JOB: ${{ inputs.job }}
+  GIT_HTTP_LOW_SPEED_LIMIT: 1000 # see build-and-test.yml
+  GIT_HTTP_LOW_SPEED_TIME: 60
+
+jobs:
+  build:
+    name: Node.js for iOS ${{ inputs.job }}
+    if: inputs.job == 'device' || inputs.job == 'simulator'
+    runs-on: macos-26
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v7
+        timeout-minutes: 10
+        with:
+          ref: ${{ inputs.commit }}
+      - id: cache
+        uses: actions/cache/restore@v6
+        with:
+          path: build/ios
+          key: ios-${{ inputs.job }}-${{ hashFiles('engine/source-hash.txt') }}
+      - name: Build
+        if: steps.cache.outputs.cache-hit != 'true'
+        timeout-minutes: 300 # it takes 2 hours
+        run: |
+          case "$JOB" in
+            device) rustup target add aarch64-apple-ios ;;
+            simulator) rustup target add aarch64-apple-ios-sim ;;
+          esac
+          tools/engine/get-source.sh
+          cd build/node-source
+          tools/mobile/build-ios.sh "$JOB" "$GITHUB_WORKSPACE/build/ios"
+      # Before anything else can fail and lose two hours of work.
+      - name: Keep the build
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: build/ios
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+      # Only for people who want to try it. As a tar file, because artifacts lose the
+      # executable bit.
+      - run: tar -C build/ios -cf "ios-$JOB.tar" .
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ios-${{ inputs.job }}
+          path: ios-${{ inputs.job }}.tar
+          if-no-files-found: error
+          overwrite: true
+
+  library:
+    name: iOS library
+    if: inputs.job == 'library'
+    runs-on: macos-26
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v7
+        timeout-minutes: 10
+        with:
+          ref: ${{ inputs.commit }}
+      - uses: actions/cache/restore@v6
+        with:
+          path: build/ios
+          key: ios-device-${{ hashFiles('engine/source-hash.txt') }}
+          fail-on-cache-miss: true
+      - uses: actions/cache/restore@v6
+        with:
+          path: build/ios
+          key: ios-simulator-${{ hashFiles('engine/source-hash.txt') }}
+          fail-on-cache-miss: true
+      - name: Combine device and simulator
+        run: |
+          mkdir -p dist
+          xcodebuild -create-xcframework \
+            -framework build/ios/device/NodeMobile.framework \
+            -framework build/ios/simulator/NodeMobile.framework \
+            -output build/ios/NodeMobile.xcframework
+          for binary in build/ios/NodeMobile.xcframework/*/NodeMobile.framework/NodeMobile; do
+            count=$(nm -gU "$binary" | grep -c ' T _napi_' || true)
+            echo "$binary: $count Node-API functions"
+            [ "$count" -gt 100 ] || { echo "::error::$binary does not export Node-API"; exit 1; }
+            # The App Store refuses apps with a framework that lacks this.
+            plutil -lint "$(dirname "$binary")/PrivacyInfo.xcprivacy"
+          done
+          ditto -c -k --keepParent build/ios/NodeMobile.xcframework "dist/NodeMobile-$(cat VERSION).xcframework.zip"
+      - name: Test on a simulator
+        timeout-minutes: 60 # it takes 11
+        run: |
+          mkdir -p build/test-results
+          trap 'cp "$GITHUB_STEP_SUMMARY" build/test-results/summary.md' EXIT
+          tests/run-ios.sh
+      - name: Install it with CocoaPods
+        timeout-minutes: 60
+        run: tests/run-cocoapods.sh
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: test-results-ios
+          path: build/test-results
+          if-no-files-found: ignore
+          overwrite: true
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-ios
+          path: dist
+          if-no-files-found: error
+          overwrite: true
+
+  official-tests:
+    name: Tests of Node.js itself on iOS
+    if: inputs.job == 'official-tests'
+    runs-on: macos-26
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v7
+        timeout-minutes: 10
+        with:
+          ref: ${{ inputs.commit }}
+      - uses: actions/cache/restore@v6
+        with:
+          path: build/ios
+          key: ios-simulator-${{ hashFiles('engine/source-hash.txt') }}
+          fail-on-cache-miss: true
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: engine/node-version.txt
+      - name: Test on a simulator
+        timeout-minutes: 300 # it takes about 2 hours
+        run: |
+          mkdir -p build/test-results
+          trap 'cp "$GITHUB_STEP_SUMMARY" build/test-results/summary.md' EXIT
+          tests/run-official.sh ios
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: official-tests-ios
+          path: build/test-results
+          if-no-files-found: ignore
+          overwrite: true

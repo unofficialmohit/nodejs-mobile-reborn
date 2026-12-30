@@ -1,5 +1,5 @@
-# Continues a release that stopped because GitHub had no machine for one of its
-# jobs. The last job of release.yml starts this.
+# Runs the jobs of a release again that did not work, because the reason may be gone
+# then. The last job of release.yml starts this, see tools/release/retry-release.py.
 #
 # It cannot do so itself, because a run has to end before it can go on. And this
 # does not wait for that event, because GitHub may not send it for a run that a
@@ -17,7 +17,7 @@ permissions: {}
 
 jobs:
   retry:
-    name: Run the jobs again that got no machine
+    name: Run the failed jobs again
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     permissions:
@@ -27,7 +27,7 @@ jobs:
       GH_REPO: ${{ github.repository }}
       RUN: ${{ inputs.run }}
     steps:
-      - name: Give GitHub time to find a machine
+      - name: Give GitHub time to recover
         run: sleep 900
       - name: Continue the run
         run: |
@@ -35,11 +35,11 @@ jobs:
             result=$(gh api "repos/$GH_REPO/actions/runs/$RUN" --jq '.status + " " + .conclusion') || true
             case "$result" in
               # Finished builds are kept.
-              'completed failure') exec gh run rerun "$RUN" --failed ;;
+              'completed failure') gh run rerun "$RUN" --failed && exit 0 ;;
               # Such as "cancelled", when somebody stopped it.
               completed*) echo "::notice::Nothing to do, the run is $result"; exit 0 ;;
             esac
             sleep 60
           done
-          echo "::error::The run has not ended"
+          echo "::error::The run has not ended, or GitHub does not start it again"
           exit 1

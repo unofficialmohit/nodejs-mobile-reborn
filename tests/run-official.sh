@@ -104,6 +104,7 @@ elif [ "$where" = android ]; then
   start=$PWD/tests/official/android-node.sh
 fi
 
-echo "The $name version is $("$start" -p 'process.version + " on " + process.platform + " " + process.arch')"
+# From a folder that is also on the device.
+echo "The $name version is $(cd "$tree" && "$start" -p 'process.version + " on " + process.platform + " " + process.arch')"
 exec tests/official/run.py "$name" "$tree" "$start" --passed "tests/official/passed-$where.txt" \
   --ordinary "$(command -v node || true)" ${JOBS:+--jobs "$JOBS"} "$@"
