@@ -120,7 +120,7 @@ Describe the change in `CHANGELOG.md`, commit and push. Do the last three comman
 
 ## Maven Central
 
-Apps for Android get the library from [Maven Central](https://central.sonatype.com/artifact/io.github.unofficialmohit/nodejs-mobile-reborn). [maven.yml](../.github/workflows/maven.yml) publishes it there after each release, as soon as these secrets exist in the repository, under **Settings > Secrets and variables > Actions**:
+Apps for Android get the library from [Maven Central](https://central.sonatype.com/artifact/io.github.unofficialmohit/nodejs-mobile-reborn). [maven.yml](../.github/workflows/maven.yml) publishes it there after each release, as soon as these secrets exist in the environment `release`, under **Settings > Environments > release**:
 
 | Secret | What it is |
 |---|---|

@@ -30,6 +30,7 @@ jobs:
   publish:
     name: Publish the AAR
     runs-on: ubuntu-24.04
+    environment: release # has the secrets
     timeout-minutes: 120
     env:
       VERSION: ${{ inputs.version }}
@@ -41,7 +42,7 @@ jobs:
           SIGNING_KEY: ${{ secrets.SIGNING_KEY != '' }}
         run: |
           for name in MAVEN_CENTRAL_USERNAME MAVEN_CENTRAL_PASSWORD SIGNING_KEY; do
-            [ "${!name}" = true ] || { echo "::error::The secret $name is missing, see docs/updates-and-releases.md"; missing=1; }
+            [ "${!name}" = true ] || { echo "::error::The secret $name is missing in the environment \"release\", see docs/updates-and-releases.md"; missing=1; }
           done
           exit "${missing:-0}"
       - uses: actions/checkout@v7
