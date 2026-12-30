@@ -161,6 +161,27 @@ process.dlopen(addon, path.join(__dirname, '../Frameworks/Addon.framework/Addon'
 
 If there is a version of the package in plain JavaScript or WebAssembly, that is less work. SQLite is part of Node.js: `require('node:sqlite')`.
 
+## Android without Maven Central
+
+Each release on GitHub has the same AAR as a file. To let Gradle take it from there, add this to the `repositories` in `settings.gradle.kts`:
+
+```kotlin
+ivy {
+    url = uri("https://github.com/unofficialmohit/nodejs-mobile-reborn/releases/download")
+    patternLayout { artifact("[revision]/[module]-[revision].[ext]") }
+    metadataSources { artifact() }
+    content { includeModule("nodejs.mobile.reborn", "nodejs-mobile-reborn") }
+}
+```
+
+The library has another name there. In the app's `build.gradle.kts`:
+
+```kotlin
+implementation("nodejs.mobile.reborn:nodejs-mobile-reborn:1.0.0@aar")
+```
+
+Both names stand for the same library, so use only one of them in an app.
+
 ## Debug and measure
 
 Set `NODE_OPTIONS` before `start`: `Os.setenv("NODE_OPTIONS", "--inspect", true)` on Android, `setenv("NODE_OPTIONS", "--inspect", 1)` on iOS. Then open `chrome://inspect` in Chrome on the computer.

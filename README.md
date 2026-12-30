@@ -34,24 +34,7 @@ Messages are strings. Use `JSON.stringify` and `JSON.parse` for anything else.
 
 ## Android
 
-Tell Gradle where the releases are, in `settings.gradle.kts`:
-
-```kotlin
-dependencyResolutionManagement {
-    repositories {
-        google()
-        mavenCentral()
-        ivy {
-            url = uri("https://github.com/unofficialmohit/nodejs-mobile-reborn/releases/download")
-            patternLayout { artifact("[revision]/[module]-[revision].[ext]") }
-            metadataSources { artifact() }
-            content { includeModule("nodejs.mobile.reborn", "nodejs-mobile-reborn") }
-        }
-    }
-}
-```
-
-Add the library in the app's `build.gradle.kts`:
+The library is on Maven Central. Add it in the app's `build.gradle.kts`:
 
 ```kotlin
 android {
@@ -63,9 +46,11 @@ android {
 }
 
 dependencies {
-    implementation("nodejs.mobile.reborn:nodejs-mobile-reborn:1.0.0@aar")
+    implementation("io.github.unofficialmohit:nodejs-mobile-reborn:1.0.0")
 }
 ```
+
+Gradle finds it if `settings.gradle.kts` has `mavenCentral()` in its `repositories`, as every new project does. You can also [take it from GitHub](docs/guides.md#android-without-maven-central).
 
 Put `nodejs-project` in `src/main/assets/`, and start it:
 

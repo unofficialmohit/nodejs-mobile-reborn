@@ -129,7 +129,9 @@ class Repository(unittest.TestCase):
         self.assertIn(f'#define NODE_MOBILE_PATCH_VERSION {patch}\n', header)
         notes = subprocess.run([sys.executable, TOOLS / 'write-notes.py'],
                                capture_output=True, text=True, check=True).stdout
-        self.assertIn(f':{version}@aar', notes)
+        maven = load('publish-maven')
+        self.assertIn(f'implementation("{maven.GROUP}:{maven.NAME}:{version}")', notes)
+        self.assertIn(f'implementation("{maven.GROUP}:{maven.NAME}:', (ROOT / 'README.md').read_text())
 
 
 class Report(unittest.TestCase):

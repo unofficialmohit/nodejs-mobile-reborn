@@ -18,10 +18,10 @@ def main():
     print(f'''
 ### Use it
 
-Android, in the module's `build.gradle.kts` (the repository is set up once, see the README):
+Android, in the module's `build.gradle.kts`:
 
 ```kotlin
-implementation("nodejs.mobile.reborn:nodejs-mobile-reborn:{version}@aar")
+implementation("io.github.unofficialmohit:nodejs-mobile-reborn:{version}")
 ```
 
 iOS, with the Swift Package Manager: set the package version to **Exact {version}** in Xcode.
