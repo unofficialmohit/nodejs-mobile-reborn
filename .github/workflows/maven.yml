@@ -1,0 +1,67 @@
+# Publishes the AAR of a release on Maven Central, where Gradle finds it by itself.
+#
+# release.yml calls this after each release, if the secrets below exist. Start it by
+# hand for a release that is only on GitHub. docs/updates-and-releases.md says how to
+# get the secrets.
+#
+# It takes the AAR from the release on GitHub and builds nothing.
+name: Maven Central
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: A release that is on GitHub, such as 1.0.0
+        required: true
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  GIT_HTTP_LOW_SPEED_LIMIT: 1000 # see build-and-test.yml
+  GIT_HTTP_LOW_SPEED_TIME: 60
+
+jobs:
+  publish:
+    name: Publish the AAR
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      VERSION: ${{ inputs.version }}
+    steps:
+      - name: Look for the secrets
+        env:
+          MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME != '' }}
+          MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD != '' }}
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY != '' }}
+        run: |
+          for name in MAVEN_CENTRAL_USERNAME MAVEN_CENTRAL_PASSWORD SIGNING_KEY; do
+            [ "${!name}" = true ] || { echo "::error::The secret $name is missing, see docs/updates-and-releases.md"; missing=1; }
+          done
+          exit "${missing:-0}"
+      - uses: actions/checkout@v7
+        timeout-minutes: 10
+      - uses: actions/checkout@v7
+        timeout-minutes: 10
+        with:
+          ref: refs/tags/${{ inputs.version }}
+          path: released
+      - name: Download the files of the release
+        timeout-minutes: 15
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "$VERSION" --dir dist
+          cd dist && sha256sum --check SHA256SUMS.txt
+      - name: Publish on Maven Central
+        env:
+          MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: tools/release/publish-maven.py "$VERSION" --files dist --source released

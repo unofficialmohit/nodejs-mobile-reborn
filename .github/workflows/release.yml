@@ -5,6 +5,8 @@
 # everything, and publishes a new release. If a job fails twice, nothing is
 # published and an issue says what went wrong.
 #
+# The AAR also goes to Maven Central, if the secrets for that exist, see maven.yml.
+#
 # It also publishes the version in the VERSION file if that was never released.
 # That is how the first release happens, and how you make one of your own: raise
 # VERSION with tools/release/bump-version.py and push.
@@ -120,6 +122,8 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: write
+    outputs:
+      maven: ${{ steps.maven.outputs.ready }}
     env:
       GH_TOKEN: ${{ github.token }}
       VERSION: ${{ needs.prepare.outputs.version }}
@@ -178,13 +182,31 @@ jobs:
             git push origin HEAD:refs/heads/main
           fi
           git push origin --delete "release/$VERSION"
+      - name: Is Maven Central set up?
+        id: maven
+        env:
+          READY: ${{ secrets.MAVEN_CENTRAL_USERNAME != '' }}
+        run: |
+          echo "ready=$READY" >> "$GITHUB_OUTPUT"
+          [ "$READY" = true ] || echo "::notice::This release is not on Maven Central. docs/updates-and-releases.md says how to set that up."
+
+  maven:
+    name: Maven Central
+    needs: [prepare, publish]
+    if: needs.publish.outputs.maven == 'true'
+    uses: ./.github/workflows/maven.yml
+    with:
+      version: ${{ needs.prepare.outputs.version }}
+    secrets: inherit
 
   report:
     name: Report a failure
-    needs: [prepare, build, publish]
+    needs: [prepare, build, publish, maven]
     # Not needs.*.result: when a build failed and another one got no machine,
     # neither "failure" nor "cancelled" was in it, and nobody was told.
-    if: always() && (needs.prepare.result != 'success' || (needs.prepare.outputs.release == 'true' && needs.publish.result != 'success'))
+    if: >-
+      always() && (needs.prepare.result != 'success' || (needs.prepare.outputs.release == 'true' &&
+      (needs.publish.result != 'success' || (needs.maven.result != 'success' && needs.maven.result != 'skipped'))))
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     permissions:
@@ -215,10 +237,11 @@ jobs:
           cat > body.md <<BODY
           The log says what went wrong: $RUN
 
-          Results: prepare ${{ needs.prepare.result }}, build ${{ needs.build.result }}, publish ${{ needs.publish.result }}.
+          Results: prepare ${{ needs.prepare.result }}, build ${{ needs.build.result }}, publish ${{ needs.publish.result }}, maven ${{ needs.maven.result }}.
 
           - **prepare failed**: a patch no longer fits this Node.js version. docs/updates-and-releases.md explains how to fix it.
           - **build failed**: Node.js did not compile, or a test failed. If it was a test, the page above names it and shows the error.
+          - **maven failed**: the release is on GitHub, but not on Maven Central. When the reason is gone, start the workflow "Maven Central" with the version.
           - **It looks like a hiccup**: it had a second try already, but "Re-run failed jobs" on the page above starts another one. Finished builds are kept.
           - **A job for iOS ended with "Continue later"**: GitHub had no Mac for it, for days. "Re-run failed jobs" goes on waiting.
 

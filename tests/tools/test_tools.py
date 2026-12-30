@@ -1,5 +1,6 @@
 """Tests for the tools that decide what to release, and for the one that reports test results."""
 import contextlib
+import hashlib
 import importlib.util
 import io
 import json
@@ -12,6 +13,8 @@ import sys
 import tempfile
 import unittest
 import unittest.mock
+import zipfile
+from xml.etree import ElementTree
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 TOOLS = ROOT / 'tools/release'
@@ -600,6 +603,111 @@ class RetryRelease(unittest.TestCase):
 
     def test_what_a_person_stopped_stays_stopped(self):
         self.assertFalse(self.goes_on([self.STOPPED, self.NO_MACHINE, self.WORKED]))
+
+
+class PublishMaven(unittest.TestCase):
+    FILES = ('.aar', '.pom', '-sources.jar', '-javadoc.jar')
+
+    def setUp(self):
+        self.tool = load('publish-maven')
+        self.folder = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.folder)
+        (self.folder / 'nodejs-mobile-reborn-1.4.0.aar').write_bytes(b'the library')
+        (self.folder / 'THIRD-PARTY-LICENSES.txt').write_text('Many')
+        self.sent = []
+
+    def publish(self, *answers, published=(False,), version='1.4.0'):
+        """Publish while Maven Central gives these answers. Return (what it printed, the error)."""
+        answers, published = list(answers), list(published)
+
+        def ask(path, *options, longest=60, **query):
+            if path == 'published':
+                self.assertEqual(query, {'namespace': 'io.github.unofficialmohit', 'name': 'nodejs-mobile-reborn',
+                                         'version': version})
+                return json.dumps({'published': published.pop(0)})
+            if path == 'upload':
+                self.sent.append(query)
+                with zipfile.ZipFile(options[1].removeprefix('bundle=@')) as bundle:
+                    self.bundle = {name: bundle.read(name) for name in bundle.namelist()}
+                return 'number-1\n'
+            self.assertEqual((path, query), ('status', {'id': 'number-1'}))
+            answer = answers.pop(0) if len(answers) > 1 else answers[0]
+            if isinstance(answer, Exception):
+                raise answer
+            return json.dumps(answer if isinstance(answer, dict) else {'deploymentState': answer})
+
+        def sign(files):
+            for file in files:
+                file.with_name(f'{file.name}.asc').write_text(f'signed {file.name}')
+
+        self.tool.ask, self.tool.sign = ask, sign
+        error, output = None, io.StringIO()
+        with contextlib.redirect_stdout(output), unittest.mock.patch.object(self.tool.time, 'sleep'), \
+                unittest.mock.patch.object(sys, 'argv', ['publish-maven.py', version, '--files', str(self.folder),
+                                                         '--source', str(ROOT)]):
+            try:
+                self.tool.main()
+            except SystemExit as end:
+                error = str(end)
+        return output.getvalue(), error
+
+    def test_it_sends_everything_that_is_required(self):
+        output, error = self.publish('PENDING', 'VALIDATING', 'PUBLISHING', 'PUBLISHED')
+        self.assertIsNone(error)
+        self.assertIn('Published io.github.unofficialmohit:nodejs-mobile-reborn:1.4.0', output)
+        self.assertEqual(self.sent, [{'name': 'nodejs-mobile-reborn 1.4.0', 'publishingType': 'AUTOMATIC'}])
+        start = 'io/github/unofficialmohit/nodejs-mobile-reborn/1.4.0/nodejs-mobile-reborn-1.4.0'
+        self.assertEqual(sorted(self.bundle), sorted(
+            start + file + extra for file in self.FILES for extra in ('', '.asc', '.md5', '.sha1')))
+        self.assertEqual(self.bundle[start + '.aar'], b'the library')
+        for file in self.FILES:
+            for kind in ('md5', 'sha1'):
+                self.assertEqual(self.bundle[f'{start}{file}.{kind}'].decode(),
+                                 hashlib.new(kind, self.bundle[start + file]).hexdigest())
+        with zipfile.ZipFile(io.BytesIO(self.bundle[start + '-sources.jar'])) as jar:
+            self.assertEqual(jar.namelist(), ['nodejs/mobile/reborn/NodeRuntime.java', 'LICENSE',
+                                              'THIRD-PARTY-LICENSES.txt'])
+
+    def test_the_description_has_what_maven_central_asks_for(self):
+        self.publish('PUBLISHED')
+        pom = ElementTree.fromstring(next(self.bundle[name] for name in self.bundle if name.endswith('.pom')))
+        space = {'': 'http://maven.apache.org/POM/4.0.0'}
+        for path, text in {'groupId': 'io.github.unofficialmohit', 'artifactId': 'nodejs-mobile-reborn',
+                           'version': '1.4.0', 'packaging': 'aar', 'scm/tag': '1.4.0'}.items():
+            self.assertEqual(pom.findtext(path, namespaces=space), text)
+        for path in ('name', 'description', 'url', 'licenses/license/name', 'licenses/license/url',
+                     'developers/developer/name', 'scm/connection', 'scm/developerConnection', 'scm/url'):
+            self.assertTrue(pom.findtext(path, namespaces=space), path)
+
+    def test_a_published_version_is_left_alone(self):
+        output, error = self.publish(published=[True])
+        self.assertIsNone(error)
+        self.assertIn('already on Maven Central', output)
+        self.assertEqual(self.sent, [])
+
+    def test_it_says_why_maven_central_refused_it(self):
+        refused = {'deploymentState': 'FAILED', 'errors': {'the aar': ['Invalid signature']}}
+        self.assertIn('Invalid signature', self.publish('VALIDATING', refused, published=[False, False])[1])
+
+    def test_an_earlier_try_got_through(self):
+        self.assertIsNone(self.publish({'deploymentState': 'FAILED'}, published=[False, True])[1])
+
+    def test_maven_central_can_be_out_of_order(self):
+        broken = self.tool.NoAnswer('curl: (22) The requested URL returned error: 503')
+        self.assertIsNone(self.publish('VALIDATING', broken, broken, 'PUBLISHED')[1])
+        self.assertIn('503', self.publish(broken)[1])
+
+    def test_a_token_that_does_not_work_is_reported_at_once(self):
+        output, error = self.publish(self.tool.NoAnswer('curl: (22) The requested URL returned error: 401'))
+        self.assertIn('401', error)
+        self.assertEqual(output.count('401'), 1)
+
+    def test_copying_can_take_long(self):
+        self.assertIsNone(self.publish('PUBLISHING')[1])
+        self.assertIn('still VALIDATING', self.publish('VALIDATING')[1])
+
+    def test_only_a_version_is_accepted(self):
+        self.assertIn('is not a version', self.publish(version='v1.4.0')[1])
 
 
 if __name__ == '__main__':

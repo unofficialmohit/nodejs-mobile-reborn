@@ -5,7 +5,7 @@
 1. Create a public repository named `nodejs-mobile-reborn` on GitHub and push this project to its `main` branch. It has to be public for apps to download releases without signing in, and GitHub's build machines are free for public repositories.
 2. That is all. The first push starts the **Release** workflow, which builds and publishes the version in `VERSION`.
 
-No secrets are needed. If `main` is protected, allow GitHub Actions to push to it, because each release updates it.
+No secrets are needed, except for [Maven Central](#maven-central). If `main` is protected, allow GitHub Actions to push to it, because each release updates it.
 
 ## What happens when Node.js releases a new LTS version
 
@@ -16,6 +16,7 @@ Every six hours, [release.yml](../.github/workflows/release.yml):
 3. Moves the patches to the new source, on a branch named `release/1.1.0`.
 4. Builds Node.js for every platform. On an emulator and a simulator, it runs over 100 tests in an app and more than 7,500 tests of Node.js itself.
 5. Publishes the release `1.1.0` with all files, then updates `main`.
+6. Publishes the same AAR on Maven Central, if that is set up.
 
 Nothing is published unless every step before it worked. Old releases stay as they are, and an app that names an exact version notices nothing.
 
@@ -116,6 +117,35 @@ rm -rf build/node-source
 ```
 
 Describe the change in `CHANGELOG.md`, commit and push. Do the last three commands after any change in `engine/additions/`, too.
+
+## Maven Central
+
+Apps for Android get the library from [Maven Central](https://central.sonatype.com/artifact/io.github.unofficialmohit/nodejs-mobile-reborn). [maven.yml](../.github/workflows/maven.yml) publishes it there after each release, as soon as these secrets exist in the repository, under **Settings > Secrets and variables > Actions**:
+
+| Secret | What it is |
+|---|---|
+| `MAVEN_CENTRAL_USERNAME`, `MAVEN_CENTRAL_PASSWORD` | The two halves of a token |
+| `SIGNING_KEY` | The private key that signs the files, as text |
+| `SIGNING_KEY_PASSWORD` | Its password. Leave this secret out if the key has none |
+
+Without them, a release is only on GitHub.
+
+**The token.** Sign in at [central.sonatype.com](https://central.sonatype.com) with the GitHub account `unofficialmohit`. Under **View Namespaces**, `io.github.unofficialmohit` has to be there and verified. Then make a token on the page [User tokens](https://central.sonatype.com/usertoken). When it expires, make a new one and replace both secrets.
+
+**The key.** One that you already use for another project works too. To make a new one on a Mac, run `brew install gnupg` and then the commands below. The name and the address are public, and cannot be taken back:
+
+```sh
+gpg --quick-generate-key 'unofficialmohit <ADDRESS>' rsa4096 sign never    # asks for a new password
+gpg --list-secret-keys                                                     # shows its long number
+gpg --keyserver keyserver.ubuntu.com --send-keys NUMBER                    # Maven Central looks there
+gpg --armor --export-secret-keys NUMBER | pbcopy                           # paste this as SIGNING_KEY
+```
+
+Keep a copy of the key and its password in a safe place, and never put either into a file of this project.
+
+**A release that is only on GitHub**: open **Actions > Maven Central > Run workflow** and enter its version. If it is on Maven Central already, nothing happens. A version there can never be changed or deleted.
+
+**The limit.** Maven Central is free for open source, but counts how many megabytes an account publishes in a month. The AAR alone has about 85 MB, which can be more than the limit. The page **Publishing > Usage Center** shows it. One month above it is no problem. If releases come every month, ask central-support@sonatype.com for a higher limit.
 
 ## Good to know
 

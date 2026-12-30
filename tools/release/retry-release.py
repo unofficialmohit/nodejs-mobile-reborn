@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Let a release that stopped go on by itself, if that can help.
 
-The last job of release.yml calls this when nothing was published. It starts
-retry.yml, which runs the jobs again that did not work. That helps
+The last job of release.yml calls this when a job did not work. It starts retry.yml,
+which runs those jobs again. That helps
 
   - if GitHub had no machine for a job, or if a job waited for a Mac as long as a
     job may run, and ended with the step "Continue later". Nothing is wrong then.
