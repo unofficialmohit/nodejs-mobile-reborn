@@ -10,7 +10,7 @@ This gives that program our `node`, and makes sense of the result:
   - Some tests cannot pass on a phone. So the question is not whether all pass,
     but whether each test that passed in the last release still does. Those are in
     the file named with --passed. If one fails, it gets two more tries, and then
-    this ends with exit code 1.
+    this ends with exit code 1. KNOWN names the few whose result is a matter of luck.
   - Without that file, this is the first time: nothing can have got worse yet, and
     failures are only listed. But when a third of all tests fail, it is not the
     phone that is limited; something is broken, and this ends with exit code 1.
@@ -50,6 +50,16 @@ LEFT_OUT = {
 # Only helpers and data for the others.
 NO_TESTS = {'common', 'fixtures', 'nop', 'overlapped-checker', 'testpy'}
 NATIVE = ['js-native-api', 'node-api', 'sqlite']
+# Tests that pass or fail by chance on one platform, and what the error says then. Such
+# a failure does not count. Any other failure of the same test does.
+KNOWN = {
+    'Android': {
+        # It stops a shell 1 ms after the start. While the shell of Android starts, it
+        # answers that with exit code 143. Before and after, the signal ends it. The
+        # test expects 143 only on OpenBSD, whose shell has the same origin.
+        'parallel/test-child-process-exec-timeout-expire': '143 !== null',
+    },
+}
 SECONDS = 60  # for one test; tools/test.py allows more for slow folders
 
 
@@ -103,7 +113,7 @@ def run(tree, node, tests, jobs):
     """Run tests and return {name: (result, output)}.
 
     The result is ok, skip, fail, or flaky: failed, but Node.js itself says that this
-    test is unreliable.
+    test is unreliable. main() adds those in KNOWN.
     """
     command = [sys.executable, 'tools/test.py', '--shell', node, '--progress', 'tap',
                '--flaky-tests', 'dontcare', '--timeout', str(SECONDS), '-j', str(jobs), *tests]
@@ -189,6 +199,14 @@ def shorten(text, longest=1500):
     return text if len(text) <= longest else '…' + text[-longest:]
 
 
+def forgive(results, known):
+    """Mark the failures as flaky that have the known reason."""
+    for name, reason in known.items():
+        result, output = results.get(name, ('', ''))
+        if result == 'fail' and reason in output:
+            results[name] = ('flaky', output)
+
+
 def compare(results, before):
     """Return the tests that fail although they passed in the last release."""
     return sorted(name for name, (result, _) in results.items()
@@ -217,6 +235,8 @@ def main():
         results = run_all(options.tree, options.node, options.tests or names, options.jobs)
         if not results:
             raise Incomplete('None of them ran')
+        known = KNOWN.get(options.name, {})
+        forgive(results, known)
         # Some tests fail when the computer is busy, so nothing else runs next to them now.
         for _ in range(2):
             again = compare(results, before)
@@ -224,6 +244,7 @@ def main():
                 print(f'Trying {len(again)} tests again', flush=True)
                 results.update({name: result for name, result in run_all(
                     options.tree, options.node, again, 1).items() if name in again})
+                forgive(results, known)
         worse = compare(results, before)
         if worse and options.ordinary:
             print(f'Trying {len(worse)} tests on ordinary Node.js', flush=True)
@@ -240,7 +261,7 @@ def main():
     broken = first_time and not options.tests and count['fail'] * 3 > count['ok'] + count['fail']
     lines = [f'## {"❌" if worse or broken else "✅"} {options.name}: the tests of Node.js itself', '',
              f'{len(results)} tests: {count["ok"]} passed, {count["fail"]} cannot pass or failed, '
-             f'{count["flaky"]} failed that Node.js calls unreliable, {count["skip"]} skipped themselves.']
+             f'{count["flaky"]} failed that are known to be unreliable, {count["skip"]} skipped themselves.']
     if broken:
         lines += ['', 'More than a third failed. That is too much to be the limits of a phone, so '
                   'something is broken: the library or the way the tests are started.']
@@ -253,6 +274,8 @@ def main():
     for title, some in [('These also fail on ordinary Node.js, so they do not count', not_ours),
                         ('New tests that fail', [] if first_time else
                          [name for name in failed if name not in before]),
+                        ('Tests that are known to be unreliable and failed',
+                         sorted(name for name, (result, _) in results.items() if result == 'flaky')),
                         ('Tests that passed in the last release and skip themselves now',
                          sorted(name for name in before if results.get(name, ('',))[0] == 'skip')),
                         ('Tests that tools/test.py does not start here', [] if options.tests else

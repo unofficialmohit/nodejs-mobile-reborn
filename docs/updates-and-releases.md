@@ -96,6 +96,8 @@ New tests that fail do not stop a release, because many can only work on a compu
 
 If a test changed in Node.js so that it cannot pass on a phone any more, delete its line from the file, commit and push. Do that only when you know why it fails.
 
+If a test passes or fails by chance on one platform, deleting the line does not help, because it comes back the next time the test passes. Add the test to `KNOWN` in `tests/official/run.py` instead, with a comment that says why and a piece of its error. Only that error is accepted then.
+
 To run some of them yourself:
 
 ```sh

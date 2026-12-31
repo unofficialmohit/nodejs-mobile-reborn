@@ -253,8 +253,8 @@ class Official(unittest.TestCase):
     """tests/official/run.py, with a stand-in for the test program of Node.js.
 
     The stand-in reads what each test does on each try from a file, where P is a
-    pass, F a failure, U a failure of a test known to be unreliable, S a skip and X
-    the end of the program. It writes down which tests it was asked for.
+    pass, F a failure, U a failure of a test known to be unreliable, S a skip, X the
+    end of the program and K a failure with the error in KNOWN. It writes down which tests it was asked for.
     """
     PROGRAM = '''
 import json, pathlib, sys
@@ -268,10 +268,11 @@ print(f'TAP version 13\\n1..{len(todo)}')
 for number, (name, tries) in enumerate(todo, 1):
     now, data[node][name] = tries[0], tries[1:] or tries
     if now == 'X': sys.exit('no answer')
-    print('not ok' if now in 'FU' else 'ok', number,
+    print('not ok' if now in 'FUK' else 'ok', number,
           name + {'S': ' # skip why', 'U': ' # TODO : Fix flaky test'}.get(now, ''))
     print('  ---\\n  duration_ms: 1.0')
     if now == 'F': print('  severity: fail\\n  exitcode: 1\\n  stack: |-\\n    Error: broken\\n        at x.js:1')
+    if now == 'K': print('  severity: fail\\n  exitcode: 1\\n  stack: |-\\n    Error: not equal:\\n    143 !== null')
     print('  ...')
 data['asked'].append([node, names]); state.write_text(json.dumps(data))
 '''
@@ -314,8 +315,10 @@ data['asked'].append([node, names]); state.write_text(json.dumps(data))
         self.assertEqual(self.official({**self.OKAY, 'parallel/a': 'P', 'parallel/b': 'F', 'parallel/c': 'S',
                                         'parallel/d': 'U'}), (0, []))
         self.assertEqual(self.passed, ['parallel/a', 'wpt/test-file/one', 'wpt/test-url/one'])
-        self.assertIn('6 tests: 3 passed, 1 cannot pass or failed, 1 failed that Node.js calls '
-                      'unreliable, 1 skipped themselves.', (self.root / 'page.md').read_text())
+        page = (self.root / 'page.md').read_text()
+        self.assertIn('6 tests: 3 passed, 1 cannot pass or failed, 1 failed that are known to be '
+                      'unreliable, 1 skipped themselves.', page)
+        self.assertIn('known to be unreliable and failed (1)</summary>\n\n- `parallel/d`\n', page)
 
     def test_the_first_time_can_be_too_bad(self):
         code, errors = self.official({'parallel/a': 'P', 'parallel/b': 'F'})
@@ -348,6 +351,21 @@ data['asked'].append([node, names]); state.write_text(json.dumps(data))
         self.assertEqual(self.official({'parallel/a': 'FFP'}, ['parallel/a']), (0, []))
         self.assertEqual(self.passed, ['parallel/a'])
         self.assertEqual([names for _, names in self.asked], [['parallel']] + [['parallel/a']] * 2)
+
+    LUCK = 'parallel/test-child-process-exec-timeout-expire'
+
+    def test_a_known_failure_does_not_stop_a_release(self):
+        self.assertEqual(self.official({'parallel/a': 'P', self.LUCK: 'K'}, ['parallel/a', self.LUCK]), (0, []))
+        self.assertEqual(self.passed, ['parallel/a'])
+        self.assertEqual(self.official({self.LUCK: 'FK'}, [self.LUCK]), (0, []))
+
+    def test_another_failure_of_the_same_test_does(self):
+        code, errors = self.official({self.LUCK: 'F'}, [self.LUCK], {self.LUCK: 'P'})
+        self.assertEqual((code, len(errors)), (1, 1))
+
+    def test_the_known_failure_of_another_test_does(self):
+        code, errors = self.official({'parallel/a': 'K'}, ['parallel/a'], {'parallel/a': 'P'})
+        self.assertEqual((code, len(errors)), (1, 1))
 
     def test_a_failure_of_ordinary_node_does_not_count(self):
         self.assertEqual(self.official({'parallel/a': 'F'}, ['parallel/a'], {'parallel/a': 'F'}), (0, []))
