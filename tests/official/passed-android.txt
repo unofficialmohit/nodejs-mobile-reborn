@@ -436,7 +436,6 @@ internet/test-dns-txt-sigsegv
 internet/test-http-dns-fail
 internet/test-http-https-default-ports
 internet/test-http2-issue-32922
-internet/test-https-autoselectfamily-slow-timeout
 internet/test-https-issue-43963
 internet/test-inspector-help-page
 internet/test-net-autoselectfamily-events-failure
@@ -2820,6 +2819,7 @@ parallel/test-http2-origin-set-max-size
 parallel/test-http2-pack-end-stream-flag
 parallel/test-http2-padding-aligned
 parallel/test-http2-perf_hooks
+parallel/test-http2-perform-server-handshake
 parallel/test-http2-ping
 parallel/test-http2-ping-settings-heapdump
 parallel/test-http2-ping-unsolicited-ack
@@ -5618,6 +5618,7 @@ sequential/test-fs-readdir-recursive
 sequential/test-fs-stat-sync-overflow
 sequential/test-gc-http-client
 sequential/test-gc-http-client-onerror
+sequential/test-gc-http-client-timeout
 sequential/test-get-heapsnapshot-options
 sequential/test-heapdump
 sequential/test-heapdump-flag
