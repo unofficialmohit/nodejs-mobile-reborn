@@ -6,9 +6,9 @@ const { versions, guides } = JSON.parse(
   readFileSync(path.join(import.meta.dirname, 'generated/site.json'), 'utf8')
 );
 
-// Where the site is. To move it to nodejs-mobile-reborn.github.io, set SITE_BASE to "/".
-const siteOrigin = process.env.SITE_ORIGIN ?? 'https://unofficialmohit.github.io';
-const base = process.env.SITE_BASE ?? '/nodejs-mobile-reborn/';
+// Where the site is.
+const siteOrigin = process.env.SITE_ORIGIN ?? 'https://nodejs-mobile-reborn.github.io';
+const base = process.env.SITE_BASE ?? '/';
 
 const description =
   'Run Node.js inside an Android, iOS or React Native app, with npm packages, fetch, SQLite and worker threads.';

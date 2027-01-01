@@ -4,7 +4,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 
 const root = path.join(import.meta.dirname, '../build');
-const base = process.env.SITE_BASE ?? '/nodejs-mobile-reborn/'; // as in rspress.config.ts
+const base = process.env.SITE_BASE ?? '/'; // as in rspress.config.ts
 const pages = readdirSync(root, { recursive: true }).filter((name) => name.endsWith('.html'));
 const html = new Map(pages.map((name) => [name, readFileSync(path.join(root, name), 'utf8')]));
 

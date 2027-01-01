@@ -1,5 +1,7 @@
-# Builds the website in website/ and publishes it with GitHub Pages, at
-# https://unofficialmohit.github.io/nodejs-mobile-reborn/
+# Builds the website in website/ and publishes it at https://nodejs-mobile-reborn.github.io/
+#
+# That address needs a repository of its own, nodejs-mobile-reborn/nodejs-mobile-reborn.github.io,
+# which holds only what is built here. WEBSITE_DEPLOY_KEY can write to that one and to no other.
 #
 # The pages name the newest versions of this library, of its Node.js and of the
 # React Native package. So this also runs after every run of release.yml, which is
@@ -43,6 +45,8 @@ jobs:
         working-directory: website
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version-file: engine/node-version.txt
@@ -52,7 +56,7 @@ jobs:
         id: versions
         env:
           EVENT: ${{ github.event_name }}
-          PUBLISHED: https://unofficialmohit.github.io/nodejs-mobile-reborn/versions.txt
+          PUBLISHED: https://nodejs-mobile-reborn.github.io/versions.txt
         run: |
           npm run generate
           publish=true
@@ -70,23 +74,40 @@ jobs:
       - name: Build
         if: steps.versions.outputs.publish == 'true' || github.event_name == 'pull_request'
         run: npm run contrast && npm run build && npm run check-links
-      - uses: actions/upload-pages-artifact@v5
+      - uses: actions/upload-artifact@v7
         if: steps.versions.outputs.publish == 'true'
         with:
-          path: website/build
+          name: website
+          path: website/build/
+          if-no-files-found: error
 
+  # Only this job has the key, and it runs nothing from npm.
   publish:
     name: Publish
     needs: build
-    if: needs.build.outputs.publish == 'true'
+    if: needs.build.outputs.publish == 'true' && github.repository == 'unofficialmohit/nodejs-mobile-reborn'
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.pages.outputs.page_url }}
+    timeout-minutes: 10
     steps:
-      - uses: actions/deploy-pages@v5
-        id: pages
+      - uses: actions/download-artifact@v8
+        with:
+          name: website
+          path: site
+      - name: Push the built website
+        working-directory: site
+        env:
+          KEY: ${{ secrets.WEBSITE_DEPLOY_KEY }}
+          HOST: github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl
+        run: |
+          (umask 077 && printf '%s\n' "$KEY" > "$RUNNER_TEMP/key")
+          printf '%s\n' "$HOST" > "$RUNNER_TEMP/hosts"
+          export GIT_SSH_COMMAND="ssh -i $RUNNER_TEMP/key -o IdentitiesOnly=yes -o UserKnownHostsFile=$RUNNER_TEMP/hosts"
+
+          touch .nojekyll # otherwise GitHub leaves out files whose name starts with an underscore
+          echo "Made by https://github.com/$GITHUB_REPOSITORY from its folder website/. Change it there." > README.md
+          git init --quiet --initial-branch main
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add --all
+          git commit --quiet --message 'Update the website'
+          git push --force git@github.com:nodejs-mobile-reborn/nodejs-mobile-reborn.github.io.git main
