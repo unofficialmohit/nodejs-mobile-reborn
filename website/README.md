@@ -1,0 +1,18 @@
+# The website
+
+The source of https://unofficialmohit.github.io/nodejs-mobile-reborn/, made with [Rspress](https://rspress.rs).
+
+```sh
+npm ci
+npm run dev          # shows the site while you write
+npm run build        # checks the types and links to pages, and writes build/
+npm run check-links  # checks links to headings too
+npm run contrast     # checks that the colors of text are readable
+```
+
+- `docs/docs/` is about the library, `docs/react-native/` about the React Native package, and `docs/index.md` is the home page.
+- Don't edit the guides, the changelog, "How it is built" and "Updates and releases" here. `tools/generate.js` makes them from [docs/](../docs) and [CHANGELOG.md](../CHANGELOG.md), and the upgrade page from the React Native package.
+- Don't write versions by hand. Use `%VERSION%`, `%NODE%`, `%RN_VERSION%`, `%RN_NODE%` and `%RN_LIBRARY%`.
+- All colors are in `theme/styles/tokens.css`.
+
+[website.yml](../.github/workflows/website.yml) publishes the site after a change on `main`, and after a release. For another address, set `SITE_ORIGIN` and `SITE_BASE` there, such as `https://nodejs-mobile-reborn.github.io` and `/`. On your own computer, delete `node_modules/.cache` after changing them, or links keep the old path.

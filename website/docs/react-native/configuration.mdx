@@ -1,0 +1,35 @@
+---
+title: Configuration
+description: The settings in package.json and the environment variables that affect the build.
+---
+
+# Configuration
+
+## Settings
+
+All settings are optional and belong in the `package.json` of your app:
+
+```json title="package.json"
+{
+  "nodejs-mobile": {
+    "projectDir": "nodejs-assets/nodejs-project",
+    "skipAddons": []
+  }
+}
+```
+
+| Setting | Description |
+|---|---|
+| `projectDir` | The Node.js project, relative to the `package.json` |
+| `skipAddons` | Names of packages that are not compiled |
+
+## Environment variables of the build
+
+| Variable | Description |
+|---|---|
+| `NODE_BINARY` | The Node.js executable of your computer |
+| `NODEJS_MOBILE_CACHE_DIR` | Where downloads are kept |
+| `NODEJS_MOBILE_MIRROR` | A URL to download all files from, instead of Maven Central, GitHub and nodejs.org |
+| `NODEJS_MOBILE_BUILD_NATIVE_MODULES` | `0` turns off compiling native addons |
+
+These are for your computer. To set variables for the script on the phone, use the [`env` option of `start`](/react-native/api-react-native#start).

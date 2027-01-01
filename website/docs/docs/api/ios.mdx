@@ -1,0 +1,74 @@
+---
+title: iOS API
+description: Every function of NodeRuntime in the Swift module NodejsMobileReborn.
+---
+
+# iOS API
+
+```swift
+import NodejsMobileReborn
+```
+
+`NodeRuntime` has only static functions, because an app process has only one Node.js.
+
+## `start(script:arguments:in:)` \{#start}
+
+```swift
+static func start(script: String, arguments: [String] = [], in bundle: Bundle = .main) throws
+```
+
+Starts Node.js on a thread of its own and returns at once.
+
+| Parameter | Description |
+|---|---|
+| `script` | The script, relative to `nodejs-project` in the bundle. An absolute path is used as it is |
+| `arguments` | What the script finds in `process.argv`, from index 2 |
+| `bundle` | The bundle that contains `nodejs-project` |
+
+The working directory of the script is the Application Support directory of the app.
+
+It throws a `NodeRuntime.StartError`:
+
+| Error | Meaning |
+|---|---|
+| `.alreadyStarted` | Node.js was started before in this process, even if it has ended since |
+| `.scriptNotFound(String)` | There is no file at this path. Usually the folder was not added as a folder reference |
+
+## `on(_:_:)` \{#on}
+
+```swift
+@discardableResult
+static func on(_ channel: String, _ listener: @escaping @MainActor @Sendable (String) -> Void) -> Subscription
+```
+
+Calls the listener on the main actor for every message that the script sends on the channel. Add listeners before `start`: a message nobody listens for is dropped.
+
+Listening goes on until you call `cancel()` on the returned subscription. Letting go of it does not end it.
+
+## `send(_:_:)` \{#send}
+
+```swift
+@discardableResult
+static func send(_ channel: String, _ message: String) -> Bool
+```
+
+Sends a message to the script, from any thread. Messages sent early wait until the script listens to the channel. Returns `false` if Node.js has stopped.
+
+## `stop()` \{#stop}
+
+```swift
+@discardableResult
+static func stop() -> Bool
+```
+
+Stops Node.js as if the script had called `process.exit()`, after the messages sent before. Returns at once, and `onExit` tells when it has stopped. Returns `false` if Node.js is not running.
+
+A script that never returns to the event loop, such as `while (true) {}`, is not interrupted. See [Stop Node.js](/docs/guides/stop-nodejs).
+
+## `onExit(_:)` \{#onexit}
+
+```swift
+static func onExit(_ listener: @escaping @MainActor @Sendable (Int32) -> Void)
+```
+
+Calls the listener on the main actor with the exit code once Node.js has stopped. The code is `-1` if Node.js could not be started.

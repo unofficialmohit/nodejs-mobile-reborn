@@ -1,0 +1,62 @@
+---
+title: Introduction
+description: What nodejs-mobile-reborn is, what you can build with it, and which package your app needs.
+---
+
+# Introduction
+
+nodejs-mobile-reborn runs Node.js inside an Android or iOS app. Your script runs on its own thread in the app's process, and exchanges messages with your Kotlin, Java, Swift or React Native code.
+
+It is the real Node.js, compiled for phones, not an imitation of it. The current version contains Node.js %NODE%, with npm packages, `fetch`, `http`, `crypto`, SQLite, worker threads and the rest.
+
+## What it is good for
+
+- **Use npm packages in an app.** Parsers, protocols, cryptography, file formats: what exists for Node.js does not have to be written again in Kotlin and Swift.
+- **Share code with your server.** The same module can check an order or sync data on the phone and in the cloud.
+- **Run a server on the phone.** An HTTP or WebSocket server for a web view, or for other devices in the local network.
+- **Work offline.** Store data in SQLite and run your logic without a connection.
+
+## What an app needs
+
+| | Android | iOS |
+|---|---|---|
+| Oldest system | 7.0 (API 24) | 16.5 |
+| Processors | arm64-v8a, armeabi-v7a, x86_64 | arm64 devices, arm64 simulator |
+| Comes from | Maven Central or GitHub | Swift Package Manager or CocoaPods |
+| Languages | Kotlin, Java | Swift |
+
+## Which package to use
+
+| Your app | Package | Start here |
+|---|---|---|
+| Kotlin or Java | `io.github.unofficialmohit:nodejs-mobile-reborn` | [Android](/docs/android) |
+| Swift | `nodejs-mobile-reborn` | [iOS](/docs/ios) |
+| React Native | `nodejs-mobile-react-native-reborn` | [React Native](/react-native/) |
+
+The React Native package contains this same library. It has its own JavaScript API and adds the library to both platforms by itself, so a React Native app needs only that package.
+
+## How it works
+
+```
+┌─ your app ───────────────────────────────────────────┐
+│                                                      │
+│   main thread                    Node.js thread      │
+│   Kotlin · Swift                 main.js             │
+│                                                      │
+│   NodeRuntime.send("name") ───►  app.on("name")      │
+│   NodeRuntime.on("greeting") ◄── app.send("greeting")│
+│                                                      │
+└──────────────────────────────────────────────────────┘
+```
+
+1. Your app contains a folder named `nodejs-project` with your script and its packages.
+2. `NodeRuntime.start` starts Node.js with that script, on a thread of its own. The screen stays responsive whatever the script does.
+3. Both sides send text on named channels. A message to the script waits until the script listens for it.
+
+Node.js does not support Android as a library or iOS at all. This project takes the official source, changes a few files and compiles it for phones. [How it is built](/docs/internals/how-it-works) describes every step.
+
+## Next
+
+- [Quick start](/docs/quick-start): a script that answers your app, in a few minutes
+- [Examples](/docs/examples): a server, a database, and heavy work in a worker
+- [What works differently](/docs/differences) in an app than on a computer

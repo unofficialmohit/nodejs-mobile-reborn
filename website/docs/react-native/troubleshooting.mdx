@@ -1,0 +1,42 @@
+---
+title: Troubleshooting
+description: Common problems when building or starting a React Native app with Node.js, and how to solve them.
+---
+
+# Troubleshooting
+
+## The native module was not found
+
+Rebuild the app after installing the package. For iOS, run `pod install` or `npx react-native spm` first. The New Architecture has to be enabled. Expo Go does not work, use a development build.
+
+## The app was built without a Node.js project
+
+Run `npx nodejs-mobile-react-native-reborn init`, or check [`projectDir`](/react-native/configuration).
+
+## CocoaPods: a higher minimum deployment target is required
+
+Set the [minimum version of iOS](/react-native/installation#minimum-version-of-ios) to 16.5.
+
+## Node.js was not found while building with Xcode
+
+Xcode does not know the `PATH` of your terminal. Run this in the `ios` directory:
+
+```sh
+echo "export NODE_BINARY=$(command -v node)" > .xcode.env.local
+```
+
+## A native addon does not compile
+
+See [Packages with native code](/react-native/native-packages#if-a-package-does-not-compile).
+
+## Where is the output of `console.log`?
+
+On Android in logcat: `adb logcat -s NODEJS-MOBILE`. On iOS in the console of Xcode.
+
+## The download of Node.js fails
+
+The first build needs a connection to Maven Central or GitHub, and to nodejs.org. In a network without one of them, put the files on a server of your own and name it in [`NODEJS_MOBILE_MIRROR`](/react-native/configuration).
+
+## Something else
+
+The [troubleshooting page of the library](/docs/troubleshooting) covers problems in the script. Or open an [issue on GitHub](https://github.com/unofficialmohit/nodejs-mobile-react-native-reborn/issues).

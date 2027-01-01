@@ -1,0 +1,37 @@
+---
+title: Build it yourself
+description: Compile the Android and iOS libraries from source, and run the tests.
+---
+
+# Build it yourself
+
+You only need this to change the library. Node.js takes hours to compile. To change the Java or Swift code only, take the binaries from a [release](https://github.com/unofficialmohit/nodejs-mobile-reborn/releases) instead.
+
+## Compile
+
+| To build | You need | Command |
+|---|---|---|
+| The source | git, Python 3 | `tools/engine/get-source.sh` |
+| Android | Linux, clang 19, NDK r29, Rust with the Android target | `cd build/node-source && tools/mobile/build-android.sh <ndk> arm64-v8a ../android` |
+| iOS | Apple Silicon Mac, Xcode 16.3 or newer, Rust with the iOS targets | `cd build/node-source && tools/mobile/build-ios.sh simulator ../ios` |
+
+[build-and-test.yml](https://github.com/unofficialmohit/nodejs-mobile-reborn/blob/main/.github/workflows/build-and-test.yml) has the exact setup, including how the parts are packaged.
+
+## Test
+
+| Command | What it does |
+|---|---|
+| `tests/run-computer.sh` | The JavaScript tests on the Node.js of your computer, without building anything |
+| `tests/run-android.sh` | The same tests in an app on an Android emulator or phone |
+| `tests/run-ios.sh` | The same tests in an app on the iOS simulator |
+| `tests/run-cocoapods.sh` | Installs the library with CocoaPods in all three ways, and starts an app |
+| `tests/run-official.sh` | The tests that Node.js itself has |
+
+## Change something
+
+- Changes to files of Node.js are patches in [engine/changes](https://github.com/unofficialmohit/nodejs-mobile-reborn/tree/main/engine/changes).
+- New files are in [engine/additions](https://github.com/unofficialmohit/nodejs-mobile-reborn/tree/main/engine/additions).
+- The Android and iOS code that apps call is in [platforms](https://github.com/unofficialmohit/nodejs-mobile-reborn/tree/main/platforms).
+- This website is in [website](https://github.com/unofficialmohit/nodejs-mobile-reborn/tree/main/website). Its guides are made from the files in [docs](https://github.com/unofficialmohit/nodejs-mobile-reborn/tree/main/docs).
+
+[How it is built](/docs/internals/how-it-works) explains the steps, and [Updates and releases](/docs/internals/updates-and-releases) how a change becomes a release.

@@ -1,0 +1,25 @@
+{
+  "name": "nodejs-mobile-reborn-website",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "generate": "node tools/generate.js",
+    "dev": "npm run generate && rspress dev",
+    "build": "npm run generate && tsc --noEmit && rspress build",
+    "preview": "rspress preview",
+    "check-links": "node tools/check-links.js",
+    "contrast": "node tools/contrast.js"
+  },
+  "devDependencies": {
+    "@fontsource-variable/host-grotesk": "6.0.1",
+    "@fontsource-variable/inter": "6.0.2",
+    "@fontsource/fira-code": "6.0.1",
+    "@rspress/core": "2.2.1",
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
+    "pixelarticons": "2.4.2",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "typescript": "7.1.2"
+  }
+}

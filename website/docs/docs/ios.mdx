@@ -1,0 +1,130 @@
+---
+title: iOS
+description: Add nodejs-mobile-reborn to an iOS app with Swift Package Manager or CocoaPods, and start Node.js from Swift.
+---
+
+import { Tab, Tabs } from '@rspress/core/theme';
+
+# iOS
+
+## Requirements
+
+- iOS 16.5 or newer
+- A device, or the simulator on a Mac with Apple silicon. There is no build for simulators on Intel processors.
+
+## Install
+
+Use the Swift Package Manager **or** CocoaPods. You get the same framework and write the same code. Do not use both in one app, or it contains Node.js twice.
+
+<Tabs groupId="ios-package-manager">
+<Tab label="Swift Package Manager">
+
+In Xcode, choose **File > Add Package Dependencies** and enter this address:
+
+```
+https://github.com/unofficialmohit/nodejs-mobile-reborn
+```
+
+Set the rule to **Exact Version** and enter `%VERSION%`.
+
+If your app is a package itself, name it in `Package.swift`:
+
+```swift title="Package.swift"
+.package(url: "https://github.com/unofficialmohit/nodejs-mobile-reborn", exact: "%VERSION%")
+```
+
+</Tab>
+<Tab label="CocoaPods">
+
+```ruby title="Podfile"
+platform :ios, '16.5'
+
+target 'YourApp' do
+  use_frameworks! # optional: it also works without, and with linkage: :static
+  pod 'nodejs-mobile-reborn',
+      :git => 'https://github.com/unofficialmohit/nodejs-mobile-reborn.git', :tag => '%VERSION%'
+end
+```
+
+Run `pod install` and open the `.xcworkspace`. The address is needed because the directory of CocoaPods takes no new libraries since December 2026. To update, change the tag and run `pod update nodejs-mobile-reborn`.
+
+</Tab>
+</Tabs>
+
+## Add your project
+
+Add the [`nodejs-project` folder](/docs/project) to the app target as a **folder reference**, which is a blue folder in Xcode. Only then is it copied with its structure. In the built app the script has to be at `nodejs-project/main.js`.
+
+## Start Node.js
+
+```swift
+import NodejsMobileReborn
+import SwiftUI
+
+@main
+struct MyApp: App {
+    init() {
+        NodeRuntime.onExit { code in print("Node.js ended with code \(code)") }
+        do {
+            try NodeRuntime.start(script: "main.js", arguments: ["--verbose"])
+        } catch {
+            print("Could not start Node.js: \(error)")
+        }
+    }
+
+    var body: some Scene {
+        WindowGroup { ContentView() }
+    }
+}
+```
+
+Node.js can start once per process, so the start of the app is a good place.
+
+## Listen in a view
+
+Listeners run on the main actor, so they can change the state of a view directly:
+
+```swift
+struct ContentView: View {
+    @State private var greeting = ""
+    @State private var subscription: NodeRuntime.Subscription?
+
+    var body: some View {
+        Text(greeting)
+            .onAppear {
+                subscription = NodeRuntime.on("greeting") { message in greeting = message }
+                NodeRuntime.send("name", "iOS")
+            }
+            .onDisappear { subscription?.cancel() }
+    }
+}
+```
+
+Listening goes on until you call `cancel()`. Letting go of the subscription does not end it.
+
+## Output
+
+`console.log` and errors go to the Xcode console.
+
+## App Store
+
+- **Privacy manifest:** the library brings its own, for file dates, timers and free disk space. It declares no tracking and no data collection. What your script collects belongs in your app's manifest.
+- **Native code** of npm packages has to be [a signed framework in the app](/docs/guides/packages-with-native-code), not a file in `nodejs-project`.
+- **Local network:** to reach other devices, say why in `NSLocalNetworkUsageDescription`. See [Certificates and local networks](/docs/guides/certificates-and-local-networks).
+
+## Speed
+
+iOS does not allow a JIT compiler, so heavy computation is much slower than on a computer or on Android. Scripts that mostly wait for the network or for files hardly notice it. [WebAssembly](/docs/guides/webassembly-on-ios) works through a replacement, with limits.
+
+## In the background
+
+iOS suspends an app in the background and may close its listening sockets. A server has to [listen again](/docs/guides/keep-a-server-working-after-the-app-was-in-the-background) afterwards.
+
+## Simulators on Intel processors
+
+If Xcode builds your app for those too, it reports `Undefined symbols for architecture x86_64`. Then add `x86_64` for the simulator under **Build Settings > Excluded Architectures**. With CocoaPods this is already set.
+
+## See also
+
+- [iOS API](/docs/api/ios)
+- [Debug and measure](/docs/guides/debug-and-measure)

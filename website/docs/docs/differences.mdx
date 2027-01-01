@@ -1,0 +1,50 @@
+---
+title: What works differently
+description: What a script can and cannot do in an Android or iOS app, compared to Node.js on a computer.
+---
+
+# What works differently
+
+Nearly everything works as on a computer. This page lists what does not.
+
+| | Android | iOS |
+|---|---|---|
+| JavaScript | With the JIT compiler | Without it, so heavy computation is much slower |
+| WebAssembly | Yes | Through a [replacement in JavaScript](/docs/guides/webassembly-on-ios), slow and with limits |
+| Worker threads | Yes | Yes |
+| SQLite, `node:sqlite` | Yes | Yes |
+| Running `.ts` files | [With limits](/docs/guides/typescript) | With limits, and a slower start |
+| Packages with native code | [Compiled for Android](/docs/guides/packages-with-native-code) | Compiled for iOS, as a framework in the app |
+| `child_process.fork`, `cluster` | No | No |
+| `child_process.exec`, `spawn` | Only programs of the system | No |
+| Local time | The time zone of the phone, `TZ` has no effect | The time zone of the phone |
+
+## The life of Node.js
+
+- **Node.js can start once per process.** `NodeRuntime.stop()`, `process.exit()` and uncaught errors stop it and leave the app running. To run a script again, the app has to restart.
+- **The system decides about the background.** It pauses or ends your app, and Node.js with it. On iOS, a server has to [listen again](/docs/guides/keep-a-server-working-after-the-app-was-in-the-background) afterwards.
+- **Messages need a listener.** A message to the app that nobody listens for is dropped. A message to the script waits.
+
+## Files
+
+- The script starts in a folder where it can write, `process.cwd()`. Keep your data there.
+- The folder with the script is read-only on iOS and is replaced by app updates on Android. Read its files through `__dirname`.
+
+## No other programs
+
+There is no `node` program on the phone, so `child_process.fork` and `cluster` have nothing to start. Use `worker_threads`, which run in the same process. iOS does not let an app start any program.
+
+## Languages and text
+
+- `Intl` knows [16 languages](/docs/guides/languages) with all their regions. Others give English until you add their data.
+- Node.js does not know which language the phone is set to. Send it to the script.
+- `TextDecoder` does not know the older Asian encodings, such as `shift_jis`. The npm package `iconv-lite` does.
+
+## Network
+
+- `dns.resolve()` reads the DNS servers of the phone [only once](/docs/guides/dns). `fetch`, `http` and `dns.lookup()` are not affected.
+- Certificates that a user or a company installed on the phone [have to be named](/docs/guides/certificates-and-local-networks).
+
+## App size
+
+Node.js takes up 75 to 80 MB on the device. The download from the store is much smaller, because it is compressed.

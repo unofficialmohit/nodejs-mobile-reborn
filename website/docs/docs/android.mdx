@@ -1,0 +1,153 @@
+---
+title: Android
+description: Add nodejs-mobile-reborn to an Android app with Gradle, start Node.js and handle messages, permissions and app size.
+---
+
+import { Tab, Tabs } from '@rspress/core/theme';
+
+# Android
+
+## Requirements
+
+- Android 7.0 (API 24) or newer
+- A processor of the type `arm64-v8a`, `armeabi-v7a` or `x86_64`. That covers phones, tablets and the emulator. The old `x86` emulators are not supported.
+
+The library supports devices with 16 KB memory pages, which Google Play requires.
+
+## Install
+
+The library is on Maven Central. Add it in the `build.gradle` file of the app:
+
+<Tabs groupId="gradle">
+<Tab label="Kotlin">
+
+```kotlin title="app/build.gradle.kts"
+android {
+    defaultConfig {
+        minSdk = 24
+    }
+    androidResources {
+        // By default Android leaves out files that start with "." and folders
+        // that start with "_", and some npm packages have those.
+        ignoreAssetsPattern = "!.git"
+    }
+}
+
+dependencies {
+    implementation("io.github.unofficialmohit:nodejs-mobile-reborn:%VERSION%")
+}
+```
+
+</Tab>
+<Tab label="Groovy">
+
+```groovy title="app/build.gradle"
+android {
+    defaultConfig {
+        minSdk 24
+    }
+    androidResources {
+        // By default Android leaves out files that start with "." and folders
+        // that start with "_", and some npm packages have those.
+        ignoreAssetsPattern '!.git'
+    }
+}
+
+dependencies {
+    implementation 'io.github.unofficialmohit:nodejs-mobile-reborn:%VERSION%'
+}
+```
+
+</Tab>
+</Tabs>
+
+Gradle finds it if `settings.gradle.kts` has `mavenCentral()` in its `repositories`, as every new project does. You can also [take it from GitHub](/docs/guides/android-without-maven-central).
+
+## Add your project
+
+Put the [`nodejs-project` folder](/docs/project) in `app/src/main/assets/`. The library copies it out of the app package at the first start after each install or update, because Node.js can only read ordinary files.
+
+## Start Node.js
+
+<Tabs groupId="android-language">
+<Tab label="Kotlin">
+
+```kotlin
+import nodejs.mobile.reborn.NodeRuntime
+
+class MyApplication : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        NodeRuntime.onExit { code -> Log.w("MyApp", "Node.js ended with code $code") }
+        NodeRuntime.start(this, "main.js", "--verbose") // process.argv[2] is --verbose
+    }
+}
+```
+
+</Tab>
+<Tab label="Java">
+
+```java
+import nodejs.mobile.reborn.NodeRuntime;
+
+public class MyApplication extends Application {
+    @Override
+    public void onCreate() {
+        super.onCreate();
+        NodeRuntime.onExit(code -> Log.w("MyApp", "Node.js ended with code " + code));
+        NodeRuntime.start(this, "main.js", "--verbose"); // process.argv[2] is --verbose
+    }
+}
+```
+
+</Tab>
+</Tabs>
+
+Node.js can start once per process. An activity is created again when the phone turns, so `Application.onCreate` is a good place.
+
+## Listen in an activity
+
+Listeners run on the main thread, so they can change views directly. Remove them when the activity is gone:
+
+```kotlin
+class MainActivity : AppCompatActivity() {
+    private val onGreeting = NodeRuntime.MessageListener { message -> textView.text = message }
+
+    override fun onStart() {
+        super.onStart()
+        NodeRuntime.on("greeting", onGreeting)
+        NodeRuntime.send("name", "Android")
+    }
+
+    override fun onStop() {
+        NodeRuntime.off("greeting", onGreeting)
+        super.onStop()
+    }
+}
+```
+
+## Output
+
+`console.log` and errors go to Logcat under the tag `node`:
+
+```sh
+adb logcat -s node
+```
+
+## Permissions
+
+The library adds `INTERNET` and `ACCESS_NETWORK_STATE`. Neither asks the user anything.
+
+## App size
+
+Node.js takes up 75 to 80 MB on the device for its processor. Publish an App Bundle, so that every user gets only the files for their own phone.
+
+## In the background
+
+Android may freeze an app in the background or end its process, and Node.js with it. To keep running there, use a foreground service.
+
+## See also
+
+- [Android API](/docs/api/android)
+- [Debug and measure](/docs/guides/debug-and-measure)
+- [Packages with native code](/docs/guides/packages-with-native-code)

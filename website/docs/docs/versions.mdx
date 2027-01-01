@@ -1,0 +1,43 @@
+---
+title: Versions and updates
+description: How the versions of the library follow Node.js LTS, and how to update an app.
+---
+
+# Versions and updates
+
+The current version is **%VERSION%**, with Node.js %NODE%. The [changelog](/docs/changelog) lists which Node.js each version contains.
+
+## How versions are counted
+
+Every Node.js LTS update raises the minor version by one: 1.0.0, 1.1.0, 1.2.0. This is also true when a new LTS line begins, such as Node.js 27 after 26, which can remove things your script uses.
+
+So name an exact version in your app, and change it when you are ready to test.
+
+## Where updates come from
+
+1. Every six hours, a workflow looks for a new LTS version of Node.js.
+2. If there is one, it moves the changes of this project to the new source and compiles it for every platform.
+3. It runs over 100 tests in an app, and more than 7,500 tests of Node.js itself, in an emulator and a simulator. A test that passed in the last release has to pass again.
+4. Only if everything worked, it publishes a new version on GitHub and Maven Central.
+5. The [React Native package](/react-native/) looks for new versions every hour. It runs its own tests and then publishes an update too.
+
+A version that is out never changes.
+
+:::tip
+The automatic tests run in an emulator and a simulator. Try a new version on a real phone before you ship it.
+:::
+
+## Update an app
+
+| Your app uses | What to change |
+|---|---|
+| Gradle | The version in `build.gradle.kts` |
+| Swift Package Manager | The exact version in Xcode, under **Package Dependencies** |
+| CocoaPods | The tag in the `Podfile`, then run `pod update nodejs-mobile-reborn` |
+| React Native | `npm install nodejs-mobile-react-native-reborn@latest`, then `pod install` and a new build |
+
+Then:
+
+- Read the release notes of [Node.js](https://nodejs.org/en/blog) if the major version changed.
+- Compile [packages with native code](/docs/guides/packages-with-native-code) again if they do not use Node-API.
+- Replace the file with [more languages](/docs/guides/languages), if you use one. It has to match exactly.

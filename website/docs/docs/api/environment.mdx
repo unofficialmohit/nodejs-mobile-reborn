@@ -1,0 +1,63 @@
+---
+title: Environment variables
+description: The environment variables that change how Node.js starts in an app, and how to set them.
+---
+
+import { Tab, Tabs } from '@rspress/core/theme';
+
+# Environment variables
+
+Node.js reads some settings from environment variables. An app has no command line, so set them in code, **before** `start`:
+
+<Tabs groupId="platform">
+<Tab label="Android">
+
+```kotlin
+import android.system.Os
+
+Os.setenv("NODE_OPTIONS", "--max-old-space-size=256", true)
+NodeRuntime.start(context, "main.js")
+```
+
+</Tab>
+<Tab label="iOS">
+
+```swift
+setenv("NODE_OPTIONS", "--max-old-space-size=256", 1)
+try NodeRuntime.start(script: "main.js")
+```
+
+</Tab>
+<Tab label="React Native">
+
+```ts
+nodejs.start('main.js', { env: { NODE_OPTIONS: '--max-old-space-size=256' } });
+```
+
+</Tab>
+</Tabs>
+
+Your own variables work the same way. The script reads them from `process.env`.
+
+## Useful variables
+
+| Variable | What it does |
+|---|---|
+| `NODE_OPTIONS` | [Options of Node.js](https://nodejs.org/docs/latest-v26.x/api/cli.html#node_optionsoptions), separated by spaces |
+| `NODE_EXTRA_CA_CERTS` | A file with [certificates of your own](/docs/guides/certificates-and-local-networks) |
+| `NODE_ICU_DATA` | A folder with the data for [more languages](/docs/guides/languages) |
+
+## Useful options
+
+| In `NODE_OPTIONS` | What it does |
+|---|---|
+| `--max-old-space-size=256` | Limits the memory for JavaScript objects, in megabytes |
+| `--inspect` | Opens the [debugger](/docs/guides/debug-and-measure) |
+| `--cpu-prof` | Writes a [profile](/docs/guides/debug-and-measure) when Node.js stops |
+| `--enable-source-maps` | Errors name the line in the [TypeScript](/docs/guides/typescript) |
+
+## What is already set
+
+On Android, the library sets `HOME` to the files directory and `TMPDIR` to the cache directory of the app. On iOS, the system sets both.
+
+On Android, `TZ` has no effect: local time always follows the time zone of the phone.

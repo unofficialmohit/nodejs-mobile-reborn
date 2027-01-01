@@ -1,0 +1,66 @@
+---
+title: JavaScript API
+description: The functions on, off and send of the built-in module nodejs-mobile-reborn.
+---
+
+# JavaScript API
+
+```js
+const app = require('nodejs-mobile-reborn');
+// or
+import * as app from 'nodejs-mobile-reborn';
+```
+
+The module is built into the library. It is not on npm, and you do not add it to `package.json`. It only exists on the main thread of Node.js, not in workers.
+
+## `app.on(channel, listener)` \{#on}
+
+Calls `listener(message)` with each message that the app sends on the channel.
+
+| Parameter | Type | Description |
+|---|---|---|
+| `channel` | `string` | Any name. The app uses the same one |
+| `listener` | `(message: string) => void` | Called once for each message, in the order they were sent |
+
+- Messages that arrived before the first listener of a channel are kept, and delivered to it.
+- Adding the same function twice has no effect.
+- Node.js keeps running while there is at least one listener, as it does for a server that listens.
+- An error in a listener is an ordinary uncaught error: it stops Node.js, unless you handle `uncaughtException`.
+
+## `app.off(channel, listener)` \{#off}
+
+Removes a listener. When the last one is gone and nothing else is open, Node.js ends.
+
+## `app.send(channel, message)` \{#send}
+
+Sends a message to the app. Both parameters have to be strings, or it throws a `TypeError`. A message that nobody in the app listens for is dropped.
+
+```js
+app.send('progress', JSON.stringify({ done: 3, total: 10 }));
+```
+
+## `process.exit()` and errors \{#exit}
+
+`process.exit()` and uncaught errors stop Node.js and leave the app running. The app gets the exit code through `onExit`.
+
+## `process.versions.mobile` \{#version}
+
+The version of this library, such as `%VERSION%`. It is undefined in ordinary Node.js, which tells a script where it runs:
+
+```js
+const isInApp = process.versions.mobile !== undefined;
+```
+
+`process.platform` is `android` or `ios`, and `process.arch` is `arm64`, `arm` or `x64`.
+
+## Types for TypeScript
+
+Put this in a file named `nodejs-mobile-reborn.d.ts` in your project:
+
+```ts title="nodejs-mobile-reborn.d.ts"
+declare module 'nodejs-mobile-reborn' {
+  export function on(channel: string, listener: (message: string) => void): void;
+  export function off(channel: string, listener: (message: string) => void): void;
+  export function send(channel: string, message: string): void;
+}
+```

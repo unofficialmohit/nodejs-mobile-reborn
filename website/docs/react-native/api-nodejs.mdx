@@ -1,0 +1,84 @@
+---
+title: API in Node.js
+description: The objects app and channel that the Node.js project uses to talk to React Native.
+---
+
+import { Tab, Tabs } from '@rspress/core/theme';
+
+# API in Node.js
+
+`app` and `channel` are part of the package. Import them in your Node.js project:
+
+<Tabs groupId="module-kind">
+<Tab label="CommonJS">
+
+```js
+const { app, channel } = require('nodejs-mobile-react-native-reborn/rn-bridge');
+```
+
+</Tab>
+<Tab label="ES modules">
+
+```js
+import { app, channel } from 'nodejs-mobile-react-native-reborn/rn-bridge';
+```
+
+</Tab>
+</Tabs>
+
+There is nothing else to install, and you do not add anything to the `package.json` of the Node.js project. The bridge becomes part of the project when the app is built. TypeScript finds the types in the `node_modules` of your app, and also needs `@types/node`.
+
+Node.js uses CommonJS for `.js` files, unless the `package.json` of the Node.js project contains `"type": "module"`. The short name `rn-bridge` works as well: `require('rn-bridge')`.
+
+If the name `app` is already taken, for example by an Express app, choose another one:
+
+<Tabs groupId="module-kind">
+<Tab label="CommonJS">
+
+```js
+const { app: phone, channel } = require('nodejs-mobile-react-native-reborn/rn-bridge');
+```
+
+</Tab>
+<Tab label="ES modules">
+
+```js
+import { app as phone, channel } from 'nodejs-mobile-react-native-reborn/rn-bridge';
+```
+
+</Tab>
+</Tabs>
+
+## `channel` \{#channel}
+
+Has the methods of an [`EventEmitter`](https://nodejs.org/docs/latest-v26.x/api/events.html), except `emit`.
+
+| Method | Description |
+|---|---|
+| `on(event, listener)`, `once`, `off`, … | Listens to events from React Native |
+| `post(event, ...args)` | Sends an event to React Native |
+| `send(...args)` | Sends a `message` event to React Native |
+
+Worker threads can send events as well, but only the main thread receives them.
+
+## `app.datadir()` \{#datadir}
+
+Returns a directory for files that you want to keep. It is also the working directory. Do not store files in the project directory, because it is replaced when the app is updated.
+
+| | Android | iOS |
+|---|---|---|
+| `app.datadir()` | Files directory of the app | Documents directory of the app |
+| `os.tmpdir()` | Cache directory of the app | Temporary directory of the app |
+
+## `app.on('pause')` and `app.on('resume')` \{#pause}
+
+Report that the app leaves or enters the foreground. A `pause` listener receives a lock. On iOS, the app stays active until every listener has called `release()`, or until the time that iOS allows for this is over. On Android, `release()` has no effect:
+
+```js
+app.on('pause', (lock) => {
+  server.close(() => lock.release());
+});
+app.on('resume', () => {
+  server.listen(port);
+});
+```

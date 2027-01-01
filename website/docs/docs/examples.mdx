@@ -1,0 +1,231 @@
+---
+title: Examples
+description: Scripts to copy for a server on the phone, a SQLite database, heavy work in a worker, and questions with answers.
+---
+
+import { Tab, Tabs } from '@rspress/core/theme';
+
+# Examples
+
+Each script goes into `nodejs-project`. The app side uses the functions from the [quick start](/docs/quick-start). In React Native, use [its own channel](/react-native/library-guides) instead of `nodejs-mobile-reborn`.
+
+## A server on the phone
+
+A server for a web view or for your own code. It tells the app its address when it is ready:
+
+```js title="nodejs-project/server.js"
+const http = require('node:http');
+const app = require('nodejs-mobile-reborn');
+
+const server = http.createServer((request, response) => {
+  response.setHeader('content-type', 'application/json');
+  response.end(JSON.stringify({ path: request.url, node: process.version }));
+});
+
+// Port 0 takes any free port. 127.0.0.1 keeps other devices out.
+server.listen(0, '127.0.0.1', () => {
+  app.send('server-ready', `http://127.0.0.1:${server.address().port}`);
+});
+```
+
+<Tabs groupId="platform">
+<Tab label="Android">
+
+```kotlin
+NodeRuntime.on("server-ready") { address -> webView.loadUrl(address) }
+NodeRuntime.start(context, "server.js")
+```
+
+</Tab>
+<Tab label="iOS">
+
+```swift
+NodeRuntime.on("server-ready") { address in
+    webView.load(URLRequest(url: URL(string: address)!))
+}
+try NodeRuntime.start(script: "server.js")
+```
+
+</Tab>
+</Tabs>
+
+- Android blocks unencrypted HTTP by default, also to the phone itself. Allow it for `127.0.0.1` in the [network security configuration](https://developer.android.com/privacy-and-security/security-config#CleartextTrafficPermitted) of the app.
+- On iOS, the server has to [listen again](/docs/guides/keep-a-server-working-after-the-app-was-in-the-background) after the app was in the background.
+- Other apps on the phone can reach `127.0.0.1` too. If the data is private, have the server ask for a secret that your app sends along.
+
+## A database
+
+SQLite is part of Node.js, so this needs no package:
+
+```js title="nodejs-project/notes.js"
+const { DatabaseSync } = require('node:sqlite');
+const app = require('nodejs-mobile-reborn');
+
+// A relative path is in the working directory, where the file is kept.
+const database = new DatabaseSync('notes.db');
+database.exec('CREATE TABLE IF NOT EXISTS notes (id INTEGER PRIMARY KEY, text TEXT NOT NULL)');
+
+const insert = database.prepare('INSERT INTO notes (text) VALUES (?)');
+const newest = database.prepare('SELECT id, text FROM notes ORDER BY id DESC LIMIT 50');
+
+const sendNotes = () => app.send('notes', JSON.stringify(newest.all()));
+
+app.on('add-note', (text) => {
+  insert.run(text);
+  sendNotes();
+});
+app.on('get-notes', sendNotes);
+```
+
+<Tabs groupId="platform">
+<Tab label="Android">
+
+```kotlin
+NodeRuntime.on("notes") { json -> showNotes(JSONArray(json)) }
+NodeRuntime.start(context, "notes.js")
+NodeRuntime.send("add-note", "Buy milk")
+```
+
+</Tab>
+<Tab label="iOS">
+
+```swift
+struct Note: Decodable { let id: Int; let text: String }
+
+NodeRuntime.on("notes") { json in
+    notes = (try? JSONDecoder().decode([Note].self, from: Data(json.utf8))) ?? []
+}
+try NodeRuntime.start(script: "notes.js")
+NodeRuntime.send("add-note", "Buy milk")
+```
+
+</Tab>
+</Tabs>
+
+## Heavy work in a worker
+
+Node.js has its own thread, so the screen stays responsive. But while the script computes, it cannot answer messages. A worker solves that:
+
+```js title="nodejs-project/hash.js"
+const path = require('node:path');
+const { Worker } = require('node:worker_threads');
+const app = require('nodejs-mobile-reborn');
+
+app.on('hash-file', (file) => {
+  const worker = new Worker(path.join(__dirname, 'hash-worker.js'), { workerData: file });
+  worker.on('message', (hash) => app.send('hash', JSON.stringify({ file, hash })));
+  worker.on('error', (error) => app.send('hash', JSON.stringify({ file, error: error.message })));
+});
+```
+
+```js title="nodejs-project/hash-worker.js"
+const { createHash } = require('node:crypto');
+const { readFileSync } = require('node:fs');
+const { parentPort, workerData } = require('node:worker_threads');
+
+parentPort.postMessage(createHash('sha256').update(readFileSync(workerData)).digest('hex'));
+```
+
+Workers cannot use `nodejs-mobile-reborn`. They send their result to the main script, which sends it to the app.
+
+## Questions with answers
+
+Messages go one way. To match an answer to its question, give each question a number:
+
+```js title="nodejs-project/requests.js"
+const app = require('nodejs-mobile-reborn');
+
+const actions = {
+  add: ({ a, b }) => a + b,
+  download: async ({ url }) => (await fetch(url)).status,
+};
+
+app.on('request', async (message) => {
+  const { id, action, input } = JSON.parse(message);
+  try {
+    const result = await actions[action](input);
+    app.send('response', JSON.stringify({ id, result }));
+  } catch (error) {
+    app.send('response', JSON.stringify({ id, error: error.message }));
+  }
+});
+```
+
+<Tabs groupId="platform">
+<Tab label="Android">
+
+```kotlin
+object Node {
+    private val waiting = mutableMapOf<Int, (JSONObject) -> Unit>()
+    private var lastId = 0
+
+    fun listen() = NodeRuntime.on("response") { message ->
+        val response = JSONObject(message)
+        waiting.remove(response.getInt("id"))?.invoke(response)
+    }
+
+    // Call this on the main thread, where the listener runs too.
+    fun request(action: String, input: JSONObject, onResponse: (JSONObject) -> Unit) {
+        val id = ++lastId
+        waiting[id] = onResponse
+        val message = JSONObject().put("id", id).put("action", action).put("input", input)
+        NodeRuntime.send("request", message.toString())
+    }
+}
+
+Node.listen()
+Node.request("add", JSONObject().put("a", 2).put("b", 3)) { response ->
+    textView.text = response.getInt("result").toString()
+}
+```
+
+</Tab>
+<Tab label="iOS">
+
+```swift
+@MainActor
+enum Node {
+    private static var waiting: [Int: CheckedContinuation<[String: Any], Never>] = [:]
+    private static var lastId = 0
+
+    static func listen() {
+        NodeRuntime.on("response") { message in
+            guard let response = try? JSONSerialization.jsonObject(with: Data(message.utf8)) as? [String: Any],
+                  let id = response["id"] as? Int else { return }
+            waiting.removeValue(forKey: id)?.resume(returning: response)
+        }
+    }
+
+    static func request(_ action: String, _ input: [String: Any]) async throws -> [String: Any] {
+        lastId += 1
+        let id = lastId
+        let data = try JSONSerialization.data(withJSONObject: ["id": id, "action": action, "input": input])
+        return await withCheckedContinuation { continuation in
+            waiting[id] = continuation
+            NodeRuntime.send("request", String(decoding: data, as: UTF8.self))
+        }
+    }
+}
+
+Node.listen()
+let response = try await Node.request("add", ["a": 2, "b": 3])
+```
+
+</Tab>
+</Tabs>
+
+## Close everything before Node.js stops
+
+`NodeRuntime.stop()` ends the script at once. To finish something first, send a message of your own and let the script exit:
+
+```js title="nodejs-project/shutdown.js"
+const app = require('nodejs-mobile-reborn');
+const server = require('node:http').createServer().listen(0, '127.0.0.1');
+
+app.on('quit', () => {
+  server.close(() => process.exit(0));
+  server.closeAllConnections();
+});
+```
+
+The app then finds out through `onExit`. [Stop Node.js](/docs/guides/stop-nodejs) has the details.

@@ -19,7 +19,7 @@ name: Build and test
 
 on:
   pull_request:
-    paths-ignore: ['**.md']
+    paths-ignore: ['**.md', 'website/**', .github/workflows/website.yml]
   workflow_dispatch:
   workflow_call:
     inputs:

@@ -1,0 +1,42 @@
+---
+title: Packages with native code
+description: How native addons of npm packages are compiled for Android and iOS while a React Native app is built.
+---
+
+# Packages with native code
+
+Install them like any other package. During the build, every native addon is either taken from a prebuilt file that the package contains for Android or iOS, or compiled from source. Compiled addons are cached, so only the first build takes longer.
+
+## What you need
+
+Compiling for Android works on macOS and Linux, compiling for iOS needs a Mac. Windows can only use prebuilt files.
+
+- Python 3 and `make`
+- Android: the NDK, which React Native already uses
+- iOS: Xcode
+
+Addons (`.node` files) that were built for your computer are never added to the app.
+
+## If a package does not compile
+
+Update it first. Old versions often do not support Node.js 26. If your project works without the addon, leave it out:
+
+```json title="package.json of the app"
+{
+  "nodejs-mobile": {
+    "skipAddons": ["package-name"]
+  }
+}
+```
+
+## Publish prebuilt files
+
+Every `.node` file that was built for Android or iOS is found, wherever it is in your `node_modules`. If you publish prebuilt files yourself, put them in `prebuilds/<platform>-<arch>/<name>.node`:
+
+| | Values |
+|---|---|
+| Platform | `android`, `ios` |
+| Architecture | `arm64`, `arm`, `x64` |
+| iOS simulators | `prebuilds/ios-arm64-simulator` |
+
+The files should use [Node-API](https://nodejs.org/docs/latest-v26.x/api/n-api.html), because files that use V8 directly only work with the version of Node.js they were built for.

@@ -1,0 +1,69 @@
+---
+title: API in React Native
+description: The functions start, startWithArgs, startWithScript, isRunning and addExitListener, and the channel.
+---
+
+# API in React Native
+
+```ts
+import nodejs from 'nodejs-mobile-react-native-reborn';
+```
+
+Everything is also available as a named export, for example `import { start, channel } from 'nodejs-mobile-react-native-reborn'`.
+
+## `nodejs.start(scriptFileName, options?)` \{#start}
+
+Starts Node.js with a file of the project. Returns a promise that resolves once Node.js was launched, and rejects if the file does not exist.
+
+Node.js runs once per app process: calling `start` while it is running does nothing, and it cannot be started again after it has ended.
+
+```ts
+await nodejs.start('main.js', {
+  args: ['--verbose'],
+  env: { API_URL: 'https://example.com' },
+});
+```
+
+| Option | Type | Description |
+|---|---|---|
+| `args` | `string[]` | Arguments for the script, available in `process.argv` |
+| `env` | `Record<string, string>` | Environment variables that are set before Node.js starts |
+| `redirectOutputToLogcat` | `boolean` | Android only. Shows the output of Node.js in logcat, on by default |
+
+## `nodejs.startWithArgs(command, options?)` \{#startwithargs}
+
+Like `start`, with the script and its arguments in one string: `nodejs.startWithArgs('main.js --verbose')`. The string is split at spaces. Use `args` for arguments that contain spaces.
+
+## `nodejs.startWithScript(source, options?)` \{#startwithscript}
+
+Starts Node.js with source code instead of a file. Because there is no file name in `process.argv`, the arguments start at `process.argv[1]`. With `start` and `startWithArgs` they start at `process.argv[2]`.
+
+## `nodejs.isRunning()` \{#isrunning}
+
+Returns whether Node.js is running.
+
+## `nodejs.addExitListener(listener)` \{#addexitlistener}
+
+Calls the listener with the exit code when Node.js ends, for example after `process.exit()` or an uncaught exception. The app keeps running. Returns a subscription with a `remove()` method.
+
+```ts
+const subscription = nodejs.addExitListener((code) => {
+  console.warn(`Node.js ended with code ${code}`);
+});
+```
+
+## `nodejs.channel` \{#channel}
+
+| Method | Description |
+|---|---|
+| `post(event, ...args)` | Sends an event to Node.js |
+| `send(...args)` | Sends a `message` event to Node.js |
+| `addListener(event, listener, context?)`, `on(…)` | Listens to an event from Node.js. Returns a subscription with `remove()` |
+| `once(event, listener, context?)` | Listens to the next event only |
+| `removeListener(event, listener, context?)`, `off(…)` | Removes a listener |
+| `removeAllListeners(event?)` | Removes all listeners, or those of one event |
+| `listenerCount(event)` | Returns the number of listeners |
+
+Arguments can be anything that JSON supports, plus `BigInt`. As in JSON, a `Date` arrives as a string and functions are left out. Convert binary data to a string first, for example with Base64.
+
+Messages sent before Node.js is ready are delivered once the project has loaded the bridge.

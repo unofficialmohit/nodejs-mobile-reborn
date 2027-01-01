@@ -1,0 +1,152 @@
+---
+title: Quick start
+description: Add Node.js to an Android or iOS app and exchange the first message with it.
+---
+
+import { Tab, Tabs } from '@rspress/core/theme';
+
+# Quick start
+
+At the end of this page, your app sends a name to Node.js and shows the greeting that comes back.
+
+:::tip React Native
+For a React Native app, follow the [React Native installation](/react-native/installation) instead. It has fewer steps.
+:::
+
+## 1. Write the script
+
+Create a folder named `nodejs-project` with this file in it:
+
+```js title="nodejs-project/main.js"
+const app = require('nodejs-mobile-reborn');
+
+app.on('name', (name) => {
+  app.send('greeting', `Hello ${name}, this is Node.js ${process.version}`);
+});
+```
+
+`nodejs-mobile-reborn` is built into the library, so there is nothing to install for it. If you use npm packages, run `npm install` in this folder.
+
+## 2. Add the library
+
+<Tabs groupId="platform">
+<Tab label="Android">
+
+```kotlin title="app/build.gradle.kts"
+android {
+    androidResources {
+        // By default Android leaves out files that start with "." and folders
+        // that start with "_", and some npm packages have those.
+        ignoreAssetsPattern = "!.git"
+    }
+}
+
+dependencies {
+    implementation("io.github.unofficialmohit:nodejs-mobile-reborn:%VERSION%")
+}
+```
+
+</Tab>
+<Tab label="iOS: Swift Package Manager">
+
+In Xcode, choose **File > Add Package Dependencies** and enter this address:
+
+```
+https://github.com/unofficialmohit/nodejs-mobile-reborn
+```
+
+Set the rule to **Exact Version** and enter `%VERSION%`.
+
+</Tab>
+<Tab label="iOS: CocoaPods">
+
+```ruby title="Podfile"
+platform :ios, '16.5'
+
+target 'YourApp' do
+  use_frameworks! # optional
+  pod 'nodejs-mobile-reborn',
+      :git => 'https://github.com/unofficialmohit/nodejs-mobile-reborn.git', :tag => '%VERSION%'
+end
+```
+
+Run `pod install` and open the `.xcworkspace`.
+
+</Tab>
+</Tabs>
+
+## 3. Add the script to the app
+
+<Tabs groupId="platform">
+<Tab label="Android">
+
+Put the folder in the assets of the app:
+
+```
+app/src/main/assets/nodejs-project/main.js
+```
+
+</Tab>
+<Tab label="iOS: Swift Package Manager">
+
+Drag the folder into the app target in Xcode and add it as a **folder reference**. The folder is then blue, and keeps its structure in the app.
+
+</Tab>
+<Tab label="iOS: CocoaPods">
+
+Drag the folder into the app target in Xcode and add it as a **folder reference**. The folder is then blue, and keeps its structure in the app.
+
+</Tab>
+</Tabs>
+
+## 4. Start it
+
+Add listeners first, then start Node.js. A message that nobody in the app listens for is dropped.
+
+<Tabs groupId="platform">
+<Tab label="Android">
+
+```kotlin title="MainActivity.kt"
+import nodejs.mobile.reborn.NodeRuntime
+
+NodeRuntime.on("greeting") { message -> textView.text = message }
+NodeRuntime.start(context, "main.js")
+NodeRuntime.send("name", "Android")
+```
+
+</Tab>
+<Tab label="iOS: Swift Package Manager">
+
+```swift
+import NodejsMobileReborn
+
+NodeRuntime.on("greeting") { message in label.text = message }
+try NodeRuntime.start(script: "main.js")
+NodeRuntime.send("name", "iOS")
+```
+
+</Tab>
+<Tab label="iOS: CocoaPods">
+
+```swift
+import NodejsMobileReborn
+
+NodeRuntime.on("greeting") { message in label.text = message }
+try NodeRuntime.start(script: "main.js")
+NodeRuntime.send("name", "iOS")
+```
+
+</Tab>
+</Tabs>
+
+Run the app. It shows `Hello Android, this is Node.js v%NODE%`, or `Hello iOS, …`.
+
+## Where the output goes
+
+`console.log` goes to Logcat under the tag `node` on Android, and to the Xcode console on iOS. If nothing happens, look there first, then in [Troubleshooting](/docs/troubleshooting).
+
+## Next
+
+- [Your Node.js project](/docs/project): packages, files and folders
+- [Android](/docs/android) and [iOS](/docs/ios) in detail
+- [Examples](/docs/examples)

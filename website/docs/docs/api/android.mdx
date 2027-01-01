@@ -1,0 +1,71 @@
+---
+title: Android API
+description: Every method of nodejs.mobile.reborn.NodeRuntime for Kotlin and Java.
+---
+
+# Android API
+
+```kotlin
+import nodejs.mobile.reborn.NodeRuntime
+```
+
+All methods are static, because an app process has only one Node.js.
+
+## `start(context, script, ...arguments)` \{#start}
+
+Starts Node.js on a thread of its own and returns at once.
+
+| Parameter | Type | Description |
+|---|---|---|
+| `context` | `Context` | Any context. Only the application context is kept |
+| `script` | `String` | The script, relative to `assets/nodejs-project`. An absolute path is used as it is |
+| `arguments` | `String...` | What the script finds in `process.argv`, from index 2 |
+
+Throws an `IllegalStateException` if Node.js was started before in this process, even if it has ended since. Everything that goes wrong later, such as a script that does not exist, is in Logcat and arrives at [`onExit`](#onexit).
+
+The working directory and the home directory of the script are `context.filesDir`, and its temporary directory is `context.cacheDir`.
+
+## `on(channel, listener)` \{#on}
+
+Calls the listener on the main thread for every message that the script sends on the channel. Add listeners before `start`: a message nobody listens for is dropped.
+
+```kotlin
+val listener = NodeRuntime.MessageListener { message -> textView.text = message }
+NodeRuntime.on("greeting", listener)
+```
+
+If you do not need to remove it, a lambda is enough: `NodeRuntime.on("greeting") { message -> … }`.
+
+## `off(channel, listener)` \{#off}
+
+Removes a listener that was added with `on`. Pass the same object.
+
+## `send(channel, message)` \{#send}
+
+Sends a message to the script, from any thread. Messages sent early wait until the script listens to the channel. Returns `false` if Node.js has stopped.
+
+## `stop()` \{#stop}
+
+Stops Node.js as if the script had called `process.exit()`, after the messages sent before. Returns at once, and `onExit` tells when it has stopped. Returns `false` if Node.js is not running.
+
+A script that never returns to the event loop, such as `while (true) {}`, is not interrupted. See [Stop Node.js](/docs/guides/stop-nodejs).
+
+## `onExit(listener)` \{#onexit}
+
+Calls the listener on the main thread with the exit code once Node.js has stopped. The code is `-1` if Node.js could not be started.
+
+```kotlin
+NodeRuntime.onExit { code -> Log.i("MyApp", "Node.js ended with code $code") }
+```
+
+## Interfaces
+
+```java
+public interface MessageListener {
+    void onMessage(String message);
+}
+
+public interface ExitListener {
+    void onExit(int code);
+}
+```

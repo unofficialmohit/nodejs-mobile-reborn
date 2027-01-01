@@ -1,0 +1,39 @@
+import { Tab, Tabs } from '@rspress/core/theme-original';
+
+```js title="nodejs-project/main.js"
+const app = require('nodejs-mobile-reborn');
+
+app.on('name', (name) => {
+  const { version } = process;
+  app.send('greeting', `Hello ${name} from Node.js ${version}`);
+});
+```
+
+<Tabs groupId="platform">
+<Tab label="Android">
+
+```kotlin
+import nodejs.mobile.reborn.NodeRuntime
+
+NodeRuntime.on("greeting") { message ->
+    textView.text = message
+}
+NodeRuntime.start(context, "main.js")
+NodeRuntime.send("name", "Android")
+```
+
+</Tab>
+<Tab label="iOS">
+
+```swift
+import NodejsMobileReborn
+
+NodeRuntime.on("greeting") { message in
+    label.text = message
+}
+try NodeRuntime.start(script: "main.js")
+NodeRuntime.send("name", "iOS")
+```
+
+</Tab>
+</Tabs>

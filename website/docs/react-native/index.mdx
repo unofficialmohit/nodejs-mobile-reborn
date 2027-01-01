@@ -1,0 +1,61 @@
+---
+title: Node.js in React Native
+description: Run Node.js inside a React Native app on Android and iOS with nodejs-mobile-react-native-reborn.
+---
+
+# Node.js in React Native
+
+`nodejs-mobile-react-native-reborn` runs Node.js inside your React Native app, on Android and iOS. Node.js runs on its own thread next to your app, and both exchange messages through a channel.
+
+It contains the library of this website. The current version, **%RN_VERSION%**, comes with Node.js %RN_NODE% from [nodejs-mobile-reborn](/docs/) %RN_LIBRARY%.
+
+## What you get
+
+- The built-in modules of Node.js and most npm packages
+- Packages with native code, which are compiled for Android and iOS while your app is built
+- A TurboModule for the New Architecture
+- No changes to native code. Apart from the [minimum version of iOS](/react-native/installation#minimum-version-of-ios), you do not edit Gradle files, the Podfile, the Xcode project, Kotlin, Swift or Objective-C
+- CocoaPods and Swift Package Manager
+- Devices with 16 KB memory pages on Android
+- TypeScript types on both sides
+
+## Requirements
+
+| | |
+|---|---|
+| React Native | 0.76 or newer, with the New Architecture |
+| Android | 7.0 (API 24) or newer, on `arm64-v8a`, `armeabi-v7a` or `x86_64` |
+| iOS | 16.5 or newer, on devices and on simulators of Macs with Apple silicon |
+| Your computer | Node.js 20.19.4 or newer |
+
+Expo Go cannot load this package, because it contains native code. Use a development build.
+
+## In short
+
+```sh
+npm install nodejs-mobile-react-native-reborn
+npx nodejs-mobile-react-native-reborn init
+```
+
+```js title="nodejs-assets/nodejs-project/main.js"
+const { channel } = require('nodejs-mobile-react-native-reborn/rn-bridge');
+
+channel.on('message', (message) => {
+  channel.send(`Node.js ${process.version} received: ${message}`);
+});
+```
+
+```tsx title="App.tsx"
+import nodejs from 'nodejs-mobile-react-native-reborn';
+
+nodejs.channel.addListener('message', (message) => console.log(message));
+nodejs.start('main.js').catch(console.error);
+nodejs.channel.send('Hello');
+```
+
+## Next
+
+- [Installation](/react-native/installation)
+- [Usage](/react-native/usage)
+- [Upgrade](/react-native/upgrading) from `nodejs-mobile-react-native`
+- The package on [npm](https://www.npmjs.com/package/nodejs-mobile-react-native-reborn) and [GitHub](https://github.com/unofficialmohit/nodejs-mobile-react-native-reborn)

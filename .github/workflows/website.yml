@@ -1,0 +1,92 @@
+# Builds the website in website/ and publishes it with GitHub Pages, at
+# https://unofficialmohit.github.io/nodejs-mobile-reborn/
+#
+# The pages name the newest versions of this library, of its Node.js and of the
+# React Native package. So this also runs after every run of release.yml, which is
+# every six hours, and publishes the site again if one of them is new.
+#
+# In a pull request it only builds, which also finds broken links.
+name: Website
+
+on:
+  push:
+    branches: [main]
+    paths: ['website/**', 'docs/**', CHANGELOG.md, .github/workflows/website.yml]
+  pull_request:
+    paths: ['website/**', 'docs/**', CHANGELOG.md, .github/workflows/website.yml]
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  GIT_HTTP_LOW_SPEED_LIMIT: 1000 # see build-and-test.yml
+  GIT_HTTP_LOW_SPEED_TIME: 60
+
+concurrency:
+  group: website-${{ github.event.pull_request.number || 'main' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      publish: ${{ steps.versions.outputs.publish }}
+    defaults:
+      run:
+        working-directory: website
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: engine/node-version.txt
+          cache: npm
+          cache-dependency-path: website/package-lock.json
+      - name: Look up the newest versions
+        id: versions
+        env:
+          EVENT: ${{ github.event_name }}
+          PUBLISHED: https://unofficialmohit.github.io/nodejs-mobile-reborn/versions.txt
+        run: |
+          npm run generate
+          publish=true
+          if [ "$EVENT" = pull_request ]; then
+            publish=false
+          elif [ "$EVENT" = workflow_run ] &&
+            curl -sSf --retry 3 --max-time 30 "$PUBLISHED" | cmp - docs/public/versions.txt; then
+            echo 'The website already has these versions.'
+            publish=false
+          fi
+          echo "publish=$publish" >> "$GITHUB_OUTPUT"
+      - name: Install
+        if: steps.versions.outputs.publish == 'true' || github.event_name == 'pull_request'
+        run: npm ci
+      - name: Build
+        if: steps.versions.outputs.publish == 'true' || github.event_name == 'pull_request'
+        run: npm run contrast && npm run build && npm run check-links
+      - uses: actions/upload-pages-artifact@v5
+        if: steps.versions.outputs.publish == 'true'
+        with:
+          path: website/build
+
+  publish:
+    name: Publish
+    needs: build
+    if: needs.build.outputs.publish == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v5
+        id: pages

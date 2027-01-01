@@ -2,6 +2,8 @@
 
 Run Node.js inside an Android or iOS app. Your script runs on its own thread in the app's process, with npm packages, `fetch`, `http`, `crypto`, SQLite, worker threads and the rest of Node.js, and exchanges messages with your Kotlin, Java or Swift code.
 
+**Documentation: [unofficialmohit.github.io/nodejs-mobile-reborn](https://unofficialmohit.github.io/nodejs-mobile-reborn/)**, also for [React Native](https://unofficialmohit.github.io/nodejs-mobile-reborn/react-native/).
+
 The library follows Node.js LTS. A new LTS version is picked up, built, tested and released automatically, under a new version of this library. Versions that are already out never change.
 
 | | Android | iOS |
