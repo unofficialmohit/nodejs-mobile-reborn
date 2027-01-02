@@ -4,7 +4,7 @@
 The library has its own version (the VERSION file), separate from Node's. Every
 Node.js LTS update raises the minor number by one, so 1.4.0 becomes 1.5.0, and
 nothing published before is ever replaced: an app pinned to 1.4.0 keeps the
-exact binary it was built with.
+exact binary it was built with. The React Native package takes over every version.
 
 Usage:
   tools/release/bump-version.py minor|patch|major [--node v26.16.0] [--taken 1.5.0 ...]
@@ -81,7 +81,7 @@ def main():
         note = f'Node.js {node} instead of {old_node}. See [what is new in it]({news}).'
     else:
         changes = f'https://github.com/unofficialmohit/nodejs-mobile-reborn/compare/{old}...{new}'
-        note = f'Changes to the library itself. See [what they are]({changes}).'
+        note = f'Node.js is the same as in {old}. See [what else has changed]({changes}).'
     entry = f'## {new} ({datetime.date.today().isoformat()})\n\n- {note}\n\n'
     at = text.find('\n## ')
     text = text + '\n' + entry if at < 0 else text[:at + 1] + entry + text[at + 1:]

@@ -179,7 +179,7 @@ ivy {
 The library has another name there. In the app's `build.gradle.kts`:
 
 ```kotlin
-implementation("nodejs.mobile.reborn:nodejs-mobile-reborn:1.2.0@aar")
+implementation("nodejs.mobile.reborn:nodejs-mobile-reborn:1.5.0@aar")
 ```
 
 Both names stand for the same library, so use only one of them in an app.

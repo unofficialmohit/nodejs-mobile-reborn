@@ -11,7 +11,7 @@ The library follows Node.js LTS. A new LTS version is picked up, built, tested a
 | Oldest system | 7.0 (API 24) | 16.5 |
 | Processors | arm64-v8a, armeabi-v7a, x86_64 | arm64 devices, arm64 simulator |
 
-[CHANGELOG.md](CHANGELOG.md) lists what changed in each version. In the examples below, replace `1.2.0` with the version you want.
+[CHANGELOG.md](CHANGELOG.md) lists what changed in each version. In the examples below, replace `1.5.0` with the version you want.
 
 ## Your JavaScript
 
@@ -48,7 +48,7 @@ android {
 }
 
 dependencies {
-    implementation("io.github.unofficialmohit:nodejs-mobile-reborn:1.2.0")
+    implementation("io.github.unofficialmohit:nodejs-mobile-reborn:1.5.0")
 }
 ```
 
@@ -80,7 +80,7 @@ platform :ios, '16.5'
 target 'YourApp' do
   use_frameworks! # optional: it also works without, and with linkage: :static
   pod 'nodejs-mobile-reborn',
-      :git => 'https://github.com/unofficialmohit/nodejs-mobile-reborn.git', :tag => '1.2.0'
+      :git => 'https://github.com/unofficialmohit/nodejs-mobile-reborn.git', :tag => '1.5.0'
 end
 ```
 
@@ -120,7 +120,9 @@ There is no build for simulators on Intel processors. If Xcode builds your app f
 
 ## Versions
 
-Every Node.js LTS update raises the minor version by one, for example from 1.1.0 to 1.2.0. So does a larger change to the library itself. A new LTS line, such as Node.js 27 after 26, is also only a minor version, although it can remove things your script uses. Name an exact version, as above, and change it when you are ready to test.
+Every Node.js LTS update raises the minor version by one, for example from 1.5.0 to 1.6.0. So does a larger change to the library itself. A smaller one raises the last number. A new LTS line, such as Node.js 27 after 26, is also only a minor version, although it can remove things your script uses. Name an exact version, as above, and change it when you are ready to test.
+
+The [React Native package](https://nodejs-mobile-reborn.github.io/react-native/) always has the same version as the library inside it.
 
 ## Building it yourself
 

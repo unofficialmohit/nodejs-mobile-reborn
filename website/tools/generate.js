@@ -4,10 +4,14 @@
 //   docs/guides.md                 one page for each "##" section
 //   docs/how-it-works.md           one page
 //   docs/updates-and-releases.md   one page
-//   CHANGELOG.md                   one page
+//   CHANGELOG.md                   one page, together with the changelog of the React
+//                                  Native package
 //
-// The upgrade guide and a second changelog come from the repository of the React Native
+// The upgrade guide and that other changelog come from the repository of the React Native
 // package, from its newest release on npm.
+//
+// Everything names the newest versions that are out. VERSION can already have the next one,
+// which takes hours to build.
 //
 // This way every guide has to be changed in one place only. The results are not in git.
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -46,22 +50,35 @@ async function getText(url) {
 
 const getJson = async (url) => JSON.parse(await getText(url));
 
+const RAW = 'https://raw.githubusercontent.com/unofficialmohit';
 const reactNativeFile = (version, path) =>
-  getText(
-    `https://raw.githubusercontent.com/unofficialmohit/${REACT_NATIVE}/v${version}/${path}`
-  );
+  getText(`${RAW}/${REACT_NATIVE}/v${version}/${path}`);
+
+/** The newest release. GitHub sends this address on to it, and unlike its API has no limit. */
+async function findRelease() {
+  const { headers } = await fetch(`${GITHUB}/releases/latest`, {
+    method: 'HEAD',
+    redirect: 'manual',
+    signal: AbortSignal.timeout(30_000),
+  });
+  const [, version] = headers.get('location')?.match(/\/tag\/(\d+\.\d+\.\d+)$/) ?? [];
+  if (!version) throw new Error(`${GITHUB} does not say which release is the newest`);
+  return version;
+}
 
 async function findVersions() {
+  const library = await findRelease();
   const { version } = await getJson(
     `https://registry.npmjs.org/${REACT_NATIVE}/latest`
   );
   const release = JSON.parse(await reactNativeFile(version, 'node-release.json'));
   return {
-    version: read('VERSION').trim(),
-    node: read('engine/node-version.txt').trim().replace(/^v/, ''),
+    version: library,
+    node: (await getText(`${RAW}/nodejs-mobile-reborn/${library}/engine/node-version.txt`))
+      .trim()
+      .replace(/^v/, ''),
     reactNative: version,
     reactNativeNode: release.node,
-    reactNativeLibrary: release.version,
   };
 }
 
@@ -127,19 +144,6 @@ for (const name of ['how-it-works', 'updates-and-releases']) {
   );
 }
 
-/** Puts a title and a link to the other changelog in place of the title of the file. */
-const startChangelog = (text, title, other) =>
-  text.replace(/^# .+\n/, `# ${title}\n\n:::tip\n${other}\n:::\n`);
-
-write(
-  join(PAGES, 'changelog.md'),
-  startChangelog(
-    convertLinks(read('CHANGELOG.md'), 'CHANGELOG.md'),
-    'Changelog',
-    'This is about the library for Android and iOS. The React Native package has [its own changelog](/react-native/changelog).'
-  )
-);
-
 /** Where sections in the README of the React Native package are on the site. */
 const README_SECTIONS = {
   'faster-starts': 'api-nodejs#compile-cache',
@@ -169,14 +173,67 @@ function convertReactNativeLinks(text) {
     .replace(/\]\((?!https?:|\/)([^)]+)\)/g, `](${github}/$1)`);
 }
 
+/** The sections of a changelog that have a version. */
+const findSections = (changelog) =>
+  changelog
+    .split(/^## /m)
+    .slice(1)
+    .map((section) => {
+      const [title, ...lines] = section.split('\n');
+      return {
+        title,
+        version: title.match(/^\d+\.\d+\.\d+/)?.[0],
+        text: lines.join('\n').trim(),
+      };
+    })
+    .filter(({ version }) => version);
+
+const isNewer = (a, b) => a.localeCompare(b, 'en', { numeric: true }) > 0;
+
+/** From this version on, both packages have the same one. */
+const FIRST_SHARED = '1.5.0';
+
+/** One changelog for both packages. */
+function mergeChangelogs(library, reactNative) {
+  const released = library.filter(({ version }) => !isNewer(version, versions.version));
+  const shared = reactNative.filter(({ version }) => !isNewer(FIRST_SHARED, version));
+  for (const { version } of shared) {
+    if (!released.some((section) => section.version === version)) {
+      throw new Error(`The React Native package has version ${version}, but the library does not`);
+    }
+  }
+  const sections = released.map(({ title, version, text }) => {
+    const changes = shared
+      .find((section) => section.version === version)
+      // Here, that is what stands above.
+      ?.text.replace(/^- Everything new in \[nodejs-mobile-reborn .*\n?/m, '')
+      .trim();
+    return `## ${title}\n\n${text}${changes ? `\n\n### React Native package\n\n${changes}` : ''}`;
+  });
+  const older = reactNative
+    .filter((section) => !shared.includes(section))
+    .map(({ title, text }) => `### React Native package ${title}\n\n${text}`);
+  return `# Changelog
+
+What changed in the library for Android and iOS, and in the [React Native package](/react-native/). From ${FIRST_SHARED} on, both have the same version.
+
+${sections.join('\n\n')}
+
+## React Native package before ${FIRST_SHARED}
+
+It had versions of its own then.
+
+${older.join('\n\n')}
+`;
+}
+
 write(
-  join(WEBSITE, 'docs/react-native/changelog.md'),
-  startChangelog(
-    convertReactNativeLinks(
-      await reactNativeFile(versions.reactNative, 'CHANGELOG.md')
-    ),
-    'Changelog of the React Native package',
-    'The library with Node.js that this package contains has [its own changelog](/docs/changelog).'
+  join(PAGES, 'changelog.md'),
+  mergeChangelogs(
+    findSections(convertLinks(read('CHANGELOG.md'), 'CHANGELOG.md')),
+    findSections(
+      convertReactNativeLinks(await reactNativeFile(versions.reactNative, 'CHANGELOG.md'))
+    )
   )
 );
 const upgrading = await reactNativeFile(versions.reactNative, 'docs/UPGRADING.md');

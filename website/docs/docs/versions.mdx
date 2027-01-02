@@ -9,7 +9,9 @@ The current version is **%VERSION%**, with Node.js %NODE%. The [changelog](/docs
 
 ## How versions are counted
 
-Every Node.js LTS update raises the minor version by one, for example from 1.1.0 to 1.2.0. So does a larger change to the library itself. A new LTS line, such as Node.js 27 after 26, is also only a minor version, although it can remove things your script uses.
+From 1.5.0 on, the [React Native package](/react-native/) has the same version as the library inside it.
+
+Every Node.js LTS update raises the minor version by one, for example from 1.5.0 to 1.6.0. So does a larger change to the library itself. A smaller one raises the last number. A new LTS line, such as Node.js 27 after 26, is also only a minor version, although it can remove things your script uses.
 
 So name an exact version in your app, and change it when you are ready to test.
 
@@ -19,7 +21,7 @@ So name an exact version in your app, and change it when you are ready to test.
 2. If there is one, it moves the changes of this project to the new source and compiles it for every platform.
 3. It runs over 100 tests in an app, and more than 7,500 tests of Node.js itself, in an emulator and a simulator. A test that passed in the last release has to pass again.
 4. Only if everything worked, it publishes a new version on GitHub and Maven Central.
-5. The [React Native package](/react-native/) looks for new versions every hour. It runs its own tests and then publishes an update too.
+5. The [React Native package](/react-native/) looks for new versions every hour. It runs its own tests, and then publishes an update with the same version, also after a patch.
 
 A version that is out never changes.
 

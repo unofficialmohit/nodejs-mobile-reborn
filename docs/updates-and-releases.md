@@ -18,6 +18,8 @@ Every six hours, [release.yml](../.github/workflows/release.yml):
 5. Publishes the release `1.1.0` with all files, then updates `main`.
 6. Publishes the same AAR on Maven Central, if that is set up.
 
+The [React Native package](https://github.com/unofficialmohit/nodejs-mobile-react-native-reborn) always has the same version as the library inside it. Every hour, its workflow **Update Node.js** looks for a new release here, also a patch. It tests the package with that, and publishes it with the same version.
+
 Nothing is published unless every step before it worked. Old releases stay as they are, and an app that names an exact version notices nothing.
 
 To follow another version, or to run it at once, open **Actions > Release > Run workflow**. The field takes a version such as `v26.16.0`.
@@ -112,6 +114,8 @@ The first time, this downloads the source of Node.js to `build/official-tests/`,
 Push the change to `main`. Then open **Actions > Release > Run workflow**, tick **Release what is on main as a new version**, and start it. It raises the last number, so 1.0.0 becomes 1.0.1, and then builds, tests and publishes everything, also on Maven Central. All of Node.js is compiled again, because the version is a part of it. That takes hours.
 
 A version that is out is never replaced. Maven Central does not allow it, and an app that names a version has to get the same library every time.
+
+A change of the React Native package needs a new version here too, even if nothing else has changed. Describe it in the changelog of that package under `## Unreleased`, push it there, and then start the release here as above.
 
 To raise another number or to describe the change in `CHANGELOG.md`, prepare the version on your computer. The push starts the release:
 

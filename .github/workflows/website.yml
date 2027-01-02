@@ -4,8 +4,8 @@
 # which holds only what is built here. WEBSITE_DEPLOY_KEY can write to that one and to no other.
 #
 # The pages name the newest versions of this library, of its Node.js and of the
-# React Native package. So this also runs after every run of release.yml, which is
-# every six hours, and publishes the site again if one of them is new.
+# React Native package. So this also runs after every run of release.yml and every
+# hour, and publishes the site again if one of them is new.
 #
 # In a pull request it only builds, which also finds broken links.
 name: Website
@@ -20,6 +20,8 @@ on:
     workflows: [Release]
     types: [completed]
     branches: [main]
+  schedule:
+    - cron: '47 * * * *'
   workflow_dispatch:
 
 permissions:
@@ -62,7 +64,7 @@ jobs:
           publish=true
           if [ "$EVENT" = pull_request ]; then
             publish=false
-          elif [ "$EVENT" = workflow_run ] &&
+          elif [[ "$EVENT" =~ ^(workflow_run|schedule)$ ]] &&
             curl -sSf --retry 3 --max-time 30 "$PUBLISHED" | cmp - docs/public/versions.txt; then
             echo 'The website already has these versions.'
             publish=false

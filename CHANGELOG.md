@@ -2,8 +2,9 @@
 
 What changed in each version. The [releases on GitHub](https://github.com/unofficialmohit/nodejs-mobile-reborn/releases) name the Node.js that each one contains.
 
-## 1.2.0 (2027-01-02)
+## 1.5.0 (2027-01-02)
 
+- **The [React Native package](https://nodejs-mobile-reborn.github.io/react-native/) now has the same version.** Until now, each had versions of its own. There is no 1.2.0, 1.3.0 or 1.4.0.
 - **Starts 40% faster on iOS**. On an iPhone 15, Node.js is ready after 38 instead of 64 ms, and after 50 instead of 96 ms if the script loads 20 built-in modules, such as `http` and `crypto`. It uses 3 MB less memory. The library now contains a [snapshot](docs/how-it-works.md#step-3-compile-it-for-phones) of Node.js after the first part of its start. For that, it takes up 62 instead of 55 MB, and 23 instead of 20 MB in the download of an app.
 - The guides explain why [a server stops answering](docs/guides.md#keep-a-server-working-after-the-app-was-in-the-background) after an iPhone was locked, and how to [find slow code](docs/guides.md#debug-and-measure) with a CPU profile.
 
