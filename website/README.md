@@ -11,7 +11,7 @@ npm run contrast     # checks that the colors of text are readable
 ```
 
 - `docs/docs/` is about the library, `docs/react-native/` about the React Native package, and `docs/index.md` is the home page.
-- Don't edit the guides, the changelog, "How it is built" and "Updates and releases" here. `tools/generate.js` makes them from [docs/](../docs) and [CHANGELOG.md](../CHANGELOG.md), and the upgrade page from the React Native package.
+- Don't edit the guides, the changelog, "How it is built" and "Updates and releases" here. `tools/generate.js` makes them from [docs/](../docs) and [CHANGELOG.md](../CHANGELOG.md), and the upgrade page and the second changelog from the React Native package.
 - Don't write versions by hand. Use `%VERSION%`, `%NODE%`, `%RN_VERSION%`, `%RN_NODE%` and `%RN_LIBRARY%`.
 - All colors are in `theme/styles/tokens.css`.
 

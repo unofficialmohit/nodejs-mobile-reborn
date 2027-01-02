@@ -60,8 +60,15 @@ export default defineConfig({
     nav: [
       { text: 'Docs', link: '/docs/', activeMatch: '^/docs/(?!api/|changelog)' },
       { text: 'API', link: '/docs/api/javascript', activeMatch: '^/docs/api/' },
-      { text: 'React Native', link: '/react-native/', activeMatch: '^/react-native/' },
-      { text: 'Changelog', link: '/docs/changelog', activeMatch: '^/docs/changelog' },
+      { text: 'React Native', link: '/react-native/', activeMatch: '^/react-native/(?!changelog)' },
+      {
+        text: 'Changelog',
+        activeMatch: '^/(docs|react-native)/changelog',
+        items: [
+          { text: 'Library for Android and iOS', link: '/docs/changelog' },
+          { text: 'React Native package', link: '/react-native/changelog' },
+        ],
+      },
     ],
     sidebar: {
       '/docs/': [
@@ -135,6 +142,7 @@ export default defineConfig({
           items: [
             { text: 'Limitations', link: '/react-native/limitations' },
             { text: 'Troubleshooting', link: '/react-native/troubleshooting' },
+            { text: 'Changelog', link: '/react-native/changelog' },
           ],
         },
         {

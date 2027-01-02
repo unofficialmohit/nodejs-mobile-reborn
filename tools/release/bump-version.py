@@ -55,7 +55,8 @@ def main():
 
     taken = {t[1:] if t.startswith('v') else t for t in a.taken}
     version_file = root / 'VERSION'
-    new = next_version(version_file.read_text().strip(), a.part, taken)
+    old = version_file.read_text().strip()
+    new = next_version(old, a.part, taken)
 
     node_file = root / 'engine/node-version.txt'
     old_node = node_file.read_text().strip()
@@ -75,8 +76,12 @@ def main():
 
     changelog = root / 'CHANGELOG.md'
     text = changelog.read_text()
-    note = (f'Updates Node.js from {old_node} to {node}.' if node != old_node
-            else f'Rebuild on Node.js {node}.')
+    if node != old_node:
+        news = f'https://github.com/nodejs/node/blob/main/doc/changelogs/CHANGELOG_V{m[1]}.md#{node[1:]}'
+        note = f'Node.js {node} instead of {old_node}. See [what is new in it]({news}).'
+    else:
+        changes = f'https://github.com/unofficialmohit/nodejs-mobile-reborn/compare/{old}...{new}'
+        note = f'Changes to the library itself. See [what they are]({changes}).'
     entry = f'## {new} ({datetime.date.today().isoformat()})\n\n- {note}\n\n'
     at = text.find('\n## ')
     text = text + '\n' + entry if at < 0 else text[:at + 1] + entry + text[at + 1:]

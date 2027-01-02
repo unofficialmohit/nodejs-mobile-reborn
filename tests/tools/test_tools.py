@@ -107,7 +107,8 @@ class BumpVersion(unittest.TestCase):
         for line in ('MAJOR_VERSION 1', 'MINOR_VERSION 5', 'PATCH_VERSION 0'):
             self.assertIn(f'#define NODE_MOBILE_{line}\n', header)
         changelog = self.read('CHANGELOG.md')
-        self.assertIn('Updates Node.js from v26.15.1 to v26.16.0.', changelog)
+        self.assertIn('- Node.js v26.16.0 instead of v26.15.1. See', changelog)
+        self.assertIn('/CHANGELOG_V26.md#26.16.0)', changelog)
         self.assertLess(changelog.index('## 1.5.0'), changelog.index('## 1.4.2'))
         self.assertLess(changelog.index('Intro.'), changelog.index('## 1.5.0'))
 
@@ -116,6 +117,7 @@ class BumpVersion(unittest.TestCase):
 
     def test_patch_and_major(self):
         self.assertEqual(self.bump('patch'), '1.4.3')
+        self.assertIn('/compare/1.4.2...1.4.3)', self.read('CHANGELOG.md'))
         self.assertEqual(self.bump('major'), '2.0.0')
 
 

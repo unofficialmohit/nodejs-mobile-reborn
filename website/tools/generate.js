@@ -6,7 +6,8 @@
 //   docs/updates-and-releases.md   one page
 //   CHANGELOG.md                   one page
 //
-// The upgrade guide comes from the repository of the React Native package.
+// The upgrade guide and a second changelog come from the repository of the React Native
+// package, from its newest release on npm.
 //
 // This way every guide has to be changed in one place only. The results are not in git.
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -125,9 +126,58 @@ for (const name of ['how-it-works', 'updates-and-releases']) {
     convertLinks(read(source), source)
   );
 }
+
+/** Puts a title and a link to the other changelog in place of the title of the file. */
+const startChangelog = (text, title, other) =>
+  text.replace(/^# .+\n/, `# ${title}\n\n:::tip\n${other}\n:::\n`);
+
 write(
   join(PAGES, 'changelog.md'),
-  convertLinks(read('CHANGELOG.md'), 'CHANGELOG.md')
+  startChangelog(
+    convertLinks(read('CHANGELOG.md'), 'CHANGELOG.md'),
+    'Changelog',
+    'This is about the library for Android and iOS. The React Native package has [its own changelog](/react-native/changelog).'
+  )
+);
+
+/** Where sections in the README of the React Native package are on the site. */
+const README_SECTIONS = {
+  'faster-starts': 'api-nodejs#compile-cache',
+  'keeplisteningserver': 'api-nodejs#keep-listening',
+  'minimum-version-of-ios': 'installation#minimum-version-of-ios',
+  'slow-code-on-ios': 'api-nodejs#slow-code',
+};
+
+/** Like convertLinks. What the site does not have stays a link to GitHub. */
+function convertReactNativeLinks(text) {
+  const github = `https://github.com/unofficialmohit/${REACT_NATIVE}/blob/main`;
+  return text
+    .replace(/\]\(README\.md#([^)]+)\)/g, (match, anchor) =>
+      anchor in README_SECTIONS
+        ? `](/react-native/${README_SECTIONS[anchor]})`
+        : match
+    )
+    .replaceAll(`](${GITHUB}/blob/main/docs/guides.md#`, '](guides.md#')
+    .replace(/\]\(guides\.md#([^)]+)\)/g, (match, anchor) => {
+      try {
+        return `](${findGuide(anchor)})`;
+      } catch {
+        // An old entry may name a section that has another name today.
+        return `](${GITHUB}/blob/main/docs/guides.md#${anchor})`;
+      }
+    })
+    .replace(/\]\((?!https?:|\/)([^)]+)\)/g, `](${github}/$1)`);
+}
+
+write(
+  join(WEBSITE, 'docs/react-native/changelog.md'),
+  startChangelog(
+    convertReactNativeLinks(
+      await reactNativeFile(versions.reactNative, 'CHANGELOG.md')
+    ),
+    'Changelog of the React Native package',
+    'The library with Node.js that this package contains has [its own changelog](/docs/changelog).'
+  )
 );
 const upgrading = await reactNativeFile(versions.reactNative, 'docs/UPGRADING.md');
 write(
