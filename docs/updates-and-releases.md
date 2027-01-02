@@ -17,8 +17,7 @@ Every six hours, [release.yml](../.github/workflows/release.yml):
 4. Builds Node.js for every platform. On an emulator and a simulator, it runs over 100 tests in an app and more than 7,500 tests of Node.js itself.
 5. Publishes the release `1.1.0` with all files, then updates `main`.
 6. Publishes the same AAR on Maven Central, if that is set up.
-
-The [React Native package](https://github.com/unofficialmohit/nodejs-mobile-react-native-reborn) always has the same version as the library inside it. Every hour, its workflow **Update Node.js** looks for a new release here, also a patch. It tests the package with that, and publishes it with the same version.
+7. Starts the workflow **Update Node.js** of the [React Native package](#the-react-native-package). It tests the package with the release, and publishes it with the same version.
 
 Nothing is published unless every step before it worked. Old releases stay as they are, and an app that names an exact version notices nothing.
 
@@ -157,8 +156,28 @@ Keep a copy of the key and its password in a safe place, and never put either in
 
 **The limit.** Maven Central is free for open source, but counts how many megabytes an account publishes in a month. The AAR alone has about 70 MB, which can be more than the limit. The page **Publishing > Usage Center** shows it. One month above it is no problem. If releases come every month, ask central-support@sonatype.com for a higher limit.
 
+## The React Native package
+
+[nodejs-mobile-react-native-reborn](https://github.com/unofficialmohit/nodejs-mobile-react-native-reborn) always has the same version as the library inside it, also after a patch. [react-native.yml](../.github/workflows/react-native.yml) starts its update after each release, as soon as Maven Central has the AAR. If the tests of the package fail, it stays at the old version, and an issue there says why. The release here is not affected.
+
+For this, the environment `release` has the secret `REACT_NATIVE_DEPLOY_KEY`. It can write to the repository of the package and to no other. To replace it:
+
+```sh
+ssh-keygen -t ed25519 -N '' -C 'nodejs-mobile-reborn releases' -f key
+gh repo deploy-key add key.pub --allow-write --title 'nodejs-mobile-reborn releases' --repo unofficialmohit/nodejs-mobile-react-native-reborn
+gh secret set REACT_NATIVE_DEPLOY_KEY --env release --repo unofficialmohit/nodejs-mobile-reborn < key
+rm key key.pub
+```
+
+Then delete the old key under **Settings > Deploy keys** of the package.
+
+Without the key, the package still looks for a new release by itself every hour. But GitHub leaves out many of these runs, so that can take up to 8 hours.
+
+To start the update again, open **Actions > React Native package > Run workflow** here and enter the version.
+
 ## Good to know
 
+- GitHub starts scheduled workflows late, and leaves some out. The check for a new Node.js every six hours often runs only twice a day.
 - To stop a release, cancel its run. A Mac that is at work goes on, and the next release uses what it builds. To stop that too, cancel the run of the workflow **Mac**.
 - GitHub turns off schedules in a public repository after 60 days without activity. Every release counts as activity. GitHub sends an email first, and the Actions page has a button to turn it on again.
 - A new LTS line is the update most likely to need work by hand. The next one is Node.js 27, planned for October 2027.

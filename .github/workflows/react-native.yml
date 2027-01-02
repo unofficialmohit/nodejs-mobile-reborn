@@ -1,0 +1,95 @@
+# Gives the React Native package the version of a release, right after it.
+#
+# The package looks for releases every hour by itself, but GitHub leaves out many runs
+# of a schedule, and then it takes up to 8 hours. So this starts its workflow "Update
+# Node.js", by pushing an empty commit to the branch "new-library" there. That one tests
+# the package with the release and publishes it. This waits until npm has it, because
+# website.yml runs next and names both versions.
+#
+# release.yml calls this once the release is on Maven Central, where the package gets it.
+# Start it by hand if that did not work. REACT_NATIVE_DEPLOY_KEY can write to the
+# repository of the package and to no other, see docs/updates-and-releases.md.
+name: React Native package
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: A release that is on GitHub, such as 1.5.0
+        required: true
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  update:
+    name: Update the package
+    runs-on: ubuntu-24.04
+    environment: release # has the key
+    timeout-minutes: 330
+    env:
+      VERSION: ${{ inputs.version }}
+      NAME: nodejs-mobile-react-native-reborn
+      PACKAGE: ${{ github.repository_owner }}/nodejs-mobile-react-native-reborn
+    steps:
+      - name: Look for the key
+        env:
+          READY: ${{ secrets.REACT_NATIVE_DEPLOY_KEY != '' }}
+        run: |
+          [ "$READY" = true ] || { echo '::error::The secret REACT_NATIVE_DEPLOY_KEY is missing in the environment "release", see docs/updates-and-releases.md'; exit 1; }
+      - name: Wait for Maven Central
+        run: |
+          file="https://repo1.maven.org/maven2/io/github/unofficialmohit/nodejs-mobile-reborn/$VERSION/nodejs-mobile-reborn-$VERSION.aar"
+          for _ in {1..120}; do
+            curl -sfI --max-time 20 "$file" > /dev/null && exit 0
+            sleep 30
+          done
+          echo "::error::Maven Central does not have version $VERSION"
+          exit 1
+      - name: Start the update
+        id: start
+        env:
+          KEY: ${{ secrets.REACT_NATIVE_DEPLOY_KEY }}
+          HOST: github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl
+        run: |
+          (umask 077 && printf '%s\n' "$KEY" > "$RUNNER_TEMP/key")
+          printf '%s\n' "$HOST" > "$RUNNER_TEMP/hosts"
+          export GIT_SSH_COMMAND="ssh -i $RUNNER_TEMP/key -o IdentitiesOnly=yes -o UserKnownHostsFile=$RUNNER_TEMP/hosts"
+          echo "GIT_SSH_COMMAND=$GIT_SSH_COMMAND" >> "$GITHUB_ENV" # for the last step
+          git clone --quiet --depth 1 "https://github.com/$PACKAGE.git" package
+          cd package
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit --quiet --allow-empty --message "nodejs-mobile-reborn $VERSION is out"
+          git push --quiet --force "git@github.com:$PACKAGE.git" HEAD:refs/heads/new-library
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Wait until npm has the version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ steps.start.outputs.sha }}
+        run: |
+          over=0 said=
+          while [ "$SECONDS" -lt 14400 ] && [ "$over" -lt 15 ]; do
+            if curl -sf --max-time 20 "https://registry.npmjs.org/$NAME/$VERSION" > /dev/null; then
+              echo "::notice::npm has $NAME $VERSION."
+              exit 0
+            fi
+            run=$(gh api "repos/$PACKAGE/actions/workflows/update-node.yml/runs?head_sha=$SHA" \
+              --jq '.workflow_runs[0] | select(.) | "\(.html_url) \(.status) \(.conclusion)"') || run='GitHub does not answer'
+            [ "$run" = "$said" ] || echo "${run:-Not started yet}"
+            said=$run
+            # npm takes some minutes. And GitHub may have had no machine, then it starts again.
+            [[ "$run" == *' completed '* ]] && over=$((over + 1)) || over=0
+            sleep 60
+          done
+          # The package has an issue that says why. This release itself is fine.
+          echo "::warning::$NAME does not have version $VERSION yet: ${run:-its workflow did not start}"
+      - name: Delete the branch
+        if: always() && steps.start.outputs.sha != ''
+        run: git push --quiet "git@github.com:$PACKAGE.git" --delete new-library
+        working-directory: package

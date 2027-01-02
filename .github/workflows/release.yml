@@ -6,6 +6,7 @@
 # published and an issue says what went wrong.
 #
 # The AAR also goes to Maven Central, if the secrets for that exist, see maven.yml.
+# After that, the React Native package gets the same version, see react-native.yml.
 #
 # It also publishes the version in the VERSION file if that was never released.
 # That is how the first release happens.
@@ -210,6 +211,15 @@ jobs:
       version: ${{ needs.prepare.outputs.version }}
     secrets: inherit
 
+  react-native:
+    name: React Native package
+    needs: [prepare, maven]
+    uses: ./.github/workflows/react-native.yml
+    with:
+      version: ${{ needs.prepare.outputs.version }}
+    secrets: inherit
+
+  # Not if only the one above failed. The release is complete without it.
   report:
     name: Report a failure
     needs: [prepare, build, publish, maven]

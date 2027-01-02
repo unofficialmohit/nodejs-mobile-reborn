@@ -15,6 +15,6 @@ npm run contrast     # checks that the colors of text are readable
 - Don't write versions by hand. Use `%VERSION%`, `%NODE%`, `%RN_VERSION%` and `%RN_NODE%`. They are the newest versions that are out.
 - All colors are in `theme/styles/tokens.css`.
 
-[website.yml](../.github/workflows/website.yml) publishes the site after a change on `main`, and within an hour after a release of either package. It pushes the built files to [nodejs-mobile-reborn.github.io](https://github.com/nodejs-mobile-reborn/nodejs-mobile-reborn.github.io), because this address needs a repository of its own. The secret `WEBSITE_DEPLOY_KEY` is a key that can write to that repository only.
+[website.yml](../.github/workflows/website.yml) publishes the site after a change on `main`, and after a release of either package. It pushes the built files to [nodejs-mobile-reborn.github.io](https://github.com/nodejs-mobile-reborn/nodejs-mobile-reborn.github.io), because this address needs a repository of its own. The secret `WEBSITE_DEPLOY_KEY` is a key that can write to that repository only.
 
 For another address, set `SITE_ORIGIN` and `SITE_BASE`. On your own computer, delete `node_modules/.cache` after changing them, or links keep the old path.
