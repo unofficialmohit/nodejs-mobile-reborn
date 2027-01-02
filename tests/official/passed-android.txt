@@ -405,9 +405,6 @@ es-module/test-require-module-twice
 es-module/test-require-module-warning
 es-module/test-require-module-with-detection
 es-module/test-require-node-modules-warning
-es-module/test-typescript-commonjs
-es-module/test-typescript-eval
-es-module/test-typescript-module
 es-module/test-vm-compile-function-leak
 es-module/test-vm-compile-function-lineoffset
 es-module/test-vm-contextified-script-leak
@@ -436,6 +433,7 @@ internet/test-dns-txt-sigsegv
 internet/test-http-dns-fail
 internet/test-http-https-default-ports
 internet/test-http2-issue-32922
+internet/test-https-autoselectfamily-slow-timeout
 internet/test-https-issue-43963
 internet/test-inspector-help-page
 internet/test-net-autoselectfamily-events-failure
@@ -631,6 +629,10 @@ module-hooks/test-module-hooks-resolve-load-builtin-override-both
 module-hooks/test-module-hooks-resolve-load-builtin-override-both-prefix
 module-hooks/test-module-hooks-resolve-load-builtin-redirect
 module-hooks/test-module-hooks-resolve-load-builtin-redirect-prefix
+module-hooks/test-module-hooks-resolve-load-import-inline-typescript
+module-hooks/test-module-hooks-resolve-load-import-inline-typescript-override
+module-hooks/test-module-hooks-resolve-load-require-inline-typescript
+module-hooks/test-module-hooks-resolve-load-require-inline-typescript-override
 module-hooks/test-module-hooks-resolve-require-resolve-builtin
 module-hooks/test-module-hooks-resolve-require-resolve-consistency
 module-hooks/test-module-hooks-resolve-require-resolve-create-require
@@ -1143,9 +1145,6 @@ parallel/test-compile-cache-permission-disallowed
 parallel/test-compile-cache-portable
 parallel/test-compile-cache-portable-esm
 parallel/test-compile-cache-success
-parallel/test-compile-cache-typescript-commonjs
-parallel/test-compile-cache-typescript-esm
-parallel/test-compile-cache-typescript-strip-sourcemaps
 parallel/test-compile-cache-updated-file
 parallel/test-compression-decompression-stream
 parallel/test-config-file
@@ -3101,7 +3100,6 @@ parallel/test-inspector-scriptparsed-context
 parallel/test-inspector-stop-profile-after-done
 parallel/test-inspector-stops-no-file
 parallel/test-inspector-stress-http
-parallel/test-inspector-strip-types
 parallel/test-inspector-tracing-domain
 parallel/test-inspector-vm-global-accessors-getter-sideeffect
 parallel/test-inspector-vm-global-accessors-sideeffects
@@ -3194,7 +3192,6 @@ parallel/test-module-relative-resolve-cache
 parallel/test-module-run-main-monkey-patch
 parallel/test-module-setsourcemapssupport
 parallel/test-module-stat
-parallel/test-module-strip-types
 parallel/test-module-symlinked-peer-modules
 parallel/test-module-unreadable-package-json
 parallel/test-module-version
@@ -3382,7 +3379,6 @@ parallel/test-no-addons-resolution-condition
 parallel/test-no-node-snapshot
 parallel/test-node-output-console
 parallel/test-node-output-errors
-parallel/test-node-output-eval
 parallel/test-node-output-sourcemaps
 parallel/test-node-output-vm
 parallel/test-nodeeventtarget
@@ -4712,7 +4708,6 @@ parallel/test-util-deprecate-invalid-code
 parallel/test-util-emit-experimental-warning
 parallel/test-util-exception-with-host-port
 parallel/test-util-format
-parallel/test-util-getcallsites
 parallel/test-util-getcallsites-preparestacktrace
 parallel/test-util-getcallsites-sourcemap
 parallel/test-util-inherits
@@ -5121,7 +5116,6 @@ parallel/test-webworker-importscripts-conversion
 parallel/test-webworker-postmessage-lifecycle
 parallel/test-webworker-postmessage-overloads
 parallel/test-webworker-ref-unref
-parallel/test-webworker-typescript
 parallel/test-webworker-typescript-disabled
 parallel/test-whatwg-encoding-custom-api-basics
 parallel/test-whatwg-encoding-custom-fatal-streaming
@@ -5759,7 +5753,6 @@ test-runner/test-output-test-runner-watch-spec
 test-runner/test-output-test-timeout-flag
 test-runner/test-output-test-timeout-flag-with-test
 test-runner/test-output-timeout-in-before-each
-test-runner/test-output-typescript-coverage
 test-runner/test-output-unfinished-suite-async-error
 test-runner/test-run-watch-create
 test-runner/test-run-watch-cwd
