@@ -31,6 +31,9 @@ export default defineConfig({
     { search: /%RN_LIBRARY%/g, replace: versions.reactNativeLibrary },
   ],
   head: [
+    // For browsers that can't show favicon.svg, and for the home screen of iPhones.
+    ['link', { rel: 'icon', href: `${base}favicon.ico`, sizes: '32x32' }],
+    ['link', { rel: 'apple-touch-icon', href: `${base}apple-touch-icon.png` }],
     ['meta', { property: 'og:image', content: `${siteOrigin}${base}og-image.jpg` }],
     ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
   ],

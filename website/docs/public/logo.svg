@@ -1,4 +1,21 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" shape-rendering="crispEdges">
-  <path fill="#417e38" d="M4 1h16v1h-16zM3 2h18v1h-18zM3 3h18v1h-18zM3 4h18v1h-18zM3 5h8v1h-8zM13 5h8v1h-8zM3 6h6v1h-6zM15 6h6v1h-6zM3 7h4v1h-4zM17 7h4v1h-4zM3 8h4v1h-4zM10 8h4v1h-4zM17 8h4v1h-4zM3 9h4v1h-4zM9 9h6v1h-6zM17 9h4v1h-4zM3 10h4v1h-4zM9 10h6v1h-6zM17 10h4v1h-4zM3 11h4v1h-4zM9 11h6v1h-6zM17 11h4v1h-4zM3 12h4v1h-4zM9 12h6v1h-6zM17 12h4v1h-4zM3 13h4v1h-4zM9 13h6v1h-6zM17 13h4v1h-4zM3 14h4v1h-4zM10 14h4v1h-4zM17 14h4v1h-4zM3 15h4v1h-4zM17 15h4v1h-4zM3 16h6v1h-6zM15 16h6v1h-6zM3 17h8v1h-8zM13 17h8v1h-8zM3 18h18v1h-18zM3 19h18v1h-18zM3 20h7v1h-7zM14 20h7v1h-7zM3 21h18v1h-18zM4 22h16v1h-16z"/>
-  <path fill="#c5e5b4" d="M11 5h2v1h-2zM9 6h6v1h-6zM7 7h10v1h-10zM7 8h3v1h-3zM14 8h3v1h-3zM7 9h2v1h-2zM15 9h2v1h-2zM7 10h2v1h-2zM15 10h2v1h-2zM7 11h2v1h-2zM15 11h2v1h-2zM7 12h2v1h-2zM15 12h2v1h-2zM7 13h2v1h-2zM15 13h2v1h-2zM7 14h3v1h-3zM14 14h3v1h-3zM7 15h10v1h-10zM9 16h6v1h-6zM11 17h2v1h-2zM10 20h4v1h-4z"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="a" gradientUnits="userSpaceOnUse" x1="220" y1="60" x2="90" y2="240">
+      <stop stop-color="#8ccf66"/>
+      <stop offset="1" stop-color="#34853b"/>
+    </linearGradient>
+    <linearGradient id="b" gradientUnits="userSpaceOnUse" x1="36" y1="196" x2="166" y2="16">
+      <stop stop-color="#8ccf66"/>
+      <stop offset="1" stop-color="#34853b"/>
+    </linearGradient>
+    <linearGradient id="c" gradientUnits="userSpaceOnUse" x1="100" y1="60" x2="156" y2="196">
+      <stop stop-color="#4f9d45"/>
+      <stop offset="1" stop-color="#34853b"/>
+    </linearGradient>
+  </defs>
+  <g fill="none" stroke-width="25" stroke-linecap="round">
+    <path stroke="url(#a)" d="M196.6 53.1L201.2 55.7Q227.2 70.7 227.2 100.7L227.2 155.2Q227.2 185.2 201.2 200.2L154 227.5Q128 242.5 102 227.5L97.5 224.9"/>
+    <path stroke="url(#b)" d="M59.4 202.9L54.8 200.3Q28.8 185.3 28.8 155.3L28.8 100.7Q28.8 70.7 54.8 55.7L102 28.5Q128 13.5 154 28.5L158.5 31.1"/>
+  </g>
+  <path fill="url(#c)" fill-rule="evenodd" d="M109 62H147Q167 62 167 82V174Q167 194 147 194H109Q89 194 89 174V82Q89 62 109 62ZM118.5 75H137.5A4.5 4.5 0 0 1 137.5 84H118.5A4.5 4.5 0 0 1 118.5 75Z"/>
 </svg>
