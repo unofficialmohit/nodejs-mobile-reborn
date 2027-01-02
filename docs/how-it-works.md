@@ -30,11 +30,11 @@ Node.js at the version in engine/node-version.txt
 
 ## Step 2: Patch Node.js
 
-[engine/changes/](../engine/changes) holds 18 patches to 22 files, applied in the order of their numbers. No file is in two patches. Each one says why it exists. They come from nodejs-mobile, were moved from Node.js 24 to 26, and were cut down: whatever Node.js 26 can do itself is gone. In short:
+[engine/changes/](../engine/changes) holds 19 patches to 23 files, applied in the order of their numbers. No file is in two patches. Each one says why it exists. They come from nodejs-mobile, were moved from Node.js 24 to 26, and were cut down: whatever Node.js 26 can do itself is gone. In short:
 
 | Area | Change |
 |---|---|
-| Build files | Compiler and linker settings for iOS, and a few for Android |
+| Build files | Compiler and linker settings for iOS, and a few for Android. Node.js knows that the library for iOS has a snapshot |
 | Process exit | `process.exit()` and uncaught errors stop Node.js instead of closing the app |
 | Signals | Node.js leaves the app's blocked signals alone, so Android can still report a hang |
 | V8 | No crash-signal handler for WebAssembly, and no instructions that older iPads lack |
@@ -53,6 +53,7 @@ Node.js at the version in engine/node-version.txt
 - **16 KB pages on Android**, which Google Play requires.
 - **The C++ library is inside `libnode.so`.** A separate `libc++_shared.so` would clash with the one that React Native and others bring.
 - **V8 without a JIT on iOS**, because Apple does not allow one.
+- **A snapshot on iOS**, from which Node.js starts 40% faster. It has the memory that Node.js needs at the start, and its own JavaScript in compiled form, and takes up 7 MB. Node.js normally makes it with a program for the computer, and has none when it is built for another system. But a Mac has the same kind of processor as an iPhone. So `build-ios.sh` links the library, runs a copy of it on the Mac to make the snapshot, and links it again with that inside. The library for Android has no snapshot.
 - **Rust** is needed for `Temporal`, which Node.js 26 has on by default.
 - **16 languages for `Intl`**, listed in [languages.txt](../engine/additions/tools/mobile/languages.txt). All of them would add 25 MB.
 - **Left out:** single-executable apps and FFI, which have no use in an app, and Amaro, which runs `.ts` files. It takes 3 MB, and [compiling them first](guides.md#typescript) does more.

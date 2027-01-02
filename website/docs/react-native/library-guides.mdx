@@ -34,9 +34,9 @@ Use the bridge of the React Native package instead. It sends any JSON value, not
 | [DNS](/docs/guides/dns) | The same |
 | [Languages](/docs/guides/languages) | The same. Send the language of the phone with `channel.post` |
 | [WebAssembly on iOS](/docs/guides/webassembly-on-ios) | The same |
-| [Debug and measure](/docs/guides/debug-and-measure) | Set `NODE_OPTIONS` with the `env` option |
+| [Debug and measure](/docs/guides/debug-and-measure) | Set `NODE_OPTIONS` with the `env` option. The working directory on iOS is `Documents` |
 | [Certificates and local networks](/docs/guides/certificates-and-local-networks) | Set `NODE_EXTRA_CA_CERTS` with the `env` option |
-| [A server and the background](/docs/guides/keep-a-server-working-after-the-app-was-in-the-background) | Use [`app.on('pause')` and `app.on('resume')`](/react-native/api-nodejs#pause) |
+| [A server and the background](/docs/guides/keep-a-server-working-after-the-app-was-in-the-background) | Call [`keepListening(server)`](/react-native/api-nodejs#keep-listening), nothing else |
 | [Examples](/docs/examples) | The same scripts with the other bridge |
 
 [Packages with native code](/react-native/native-packages) are simpler here than in the library: the build compiles them by itself.

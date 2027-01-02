@@ -1,0 +1,36 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nodejs-mobile-reborn <nodejs-mobile-reborn@invalid>
+Date: Sat, 2 Jan 2027 13:58:34 +0530
+Subject: [PATCH] build: say that the library for iOS has a snapshot
+
+Node.js makes its snapshot and its code cache with a program for the
+computer, so it has neither when it is built for another system. For iOS,
+tools/mobile/build-ios.sh makes both with the library itself. process.config
+has to say so, because tests of Node.js ask there.
+---
+ configure.py | 5 +++--
+ 1 file changed, 3 insertions(+), 2 deletions(-)
+
+diff --git a/configure.py b/configure.py
+index ecd325186a..07ea8867ee 100755
+--- a/configure.py
++++ b/configure.py
+@@ -2038,7 +2038,8 @@ def configure_node(o):
+   if options.without_node_snapshot or options.node_builtin_modules_path:
+     o['variables']['node_use_node_snapshot'] = 'false'
+   else:
+-    o['variables']['node_use_node_snapshot'] = b(not cross_compiling)
++    # mobile: for iOS, tools/mobile/build-ios.sh makes both with the finished library.
++    o['variables']['node_use_node_snapshot'] = b(not cross_compiling or flavor == 'ios')
+ 
+   # Do not use code cache when Node.js is built for collecting coverage of itself, this allows more
+   # precise coverage for the JS built-ins.
+@@ -2046,7 +2047,7 @@ def configure_node(o):
+     o['variables']['node_use_node_code_cache'] = 'false'
+   else:
+     # TODO(refack): fix this when implementing embedded code-cache when cross-compiling.
+-    o['variables']['node_use_node_code_cache'] = b(not cross_compiling)
++    o['variables']['node_use_node_code_cache'] = b(not cross_compiling or flavor == 'ios')
+ 
+   if options.write_snapshot_as_array_literals is not None:
+      o['variables']['node_write_snapshot_as_array_literals'] = b(options.write_snapshot_as_array_literals)

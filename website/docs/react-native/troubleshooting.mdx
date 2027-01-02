@@ -29,6 +29,14 @@ echo "export NODE_BINARY=$(command -v node)" > .xcode.env.local
 
 See [Packages with native code](/react-native/native-packages#if-a-package-does-not-compile).
 
+## On iOS, the server refuses connections after the phone was locked
+
+iOS has taken its port away. Call [`keepListening(server)`](/react-native/api-nodejs#keep-listening).
+
+## The app is slow after the start on iOS
+
+JavaScript is only interpreted there. [Slow code on iOS](/react-native/api-nodejs#slow-code) says what to avoid, and how to find it.
+
 ## Where is the output of `console.log`?
 
 On Android in logcat: `adb logcat -s NODEJS-MOBILE`. On iOS in the console of Xcode.

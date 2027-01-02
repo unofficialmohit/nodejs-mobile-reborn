@@ -12,7 +12,7 @@ A script that never returns to the event loop, such as `while (true) {}`, cannot
 
 ## Keep a server working after the app was in the background
 
-iOS suspends an app in the background and may close its listening sockets. When the app comes back, the server looks fine to the script but nobody can connect. Open it again:
+When an iPhone is locked while the app is in the background, iOS takes the listening ports of the app away. Node.js is not told: when the app comes back, the server looks fine to the script, but every connection is refused. Open it again:
 
 ```js
 const app = require('nodejs-mobile-reborn');
@@ -30,6 +30,8 @@ NotificationCenter.default.addObserver(
     forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main
 ) { _ in NodeRuntime.send("foreground", "") }
 ```
+
+To test it, open your app, go to the home screen, and lock the phone for at least a minute. Then return to the app and send a request. Without locking the phone, the port stays open, even after some minutes in another app.
 
 Android may freeze an app in the background or end its process. To keep running there, use a foreground service.
 
@@ -177,7 +179,7 @@ ivy {
 The library has another name there. In the app's `build.gradle.kts`:
 
 ```kotlin
-implementation("nodejs.mobile.reborn:nodejs-mobile-reborn:1.1.0@aar")
+implementation("nodejs.mobile.reborn:nodejs-mobile-reborn:1.2.0@aar")
 ```
 
 Both names stand for the same library, so use only one of them in an app.
@@ -190,7 +192,41 @@ Set `NODE_OPTIONS` before `start`: `Os.setenv("NODE_OPTIONS", "--inspect", true)
 - iOS simulator: nothing more to do.
 - iPhone: use `--inspect=0.0.0.0:9229`, and add the phone's address under **Configure** in Chrome. Anyone in the same network can then control your script, so never ship this.
 
-`--cpu-prof` writes a profile to the working directory when Node.js stops.
+**Find slow code.** iOS does not allow apps to create machine code, so calculations in JavaScript take much longer there. One hash of `bcryptjs` with cost 10 takes 1.2 seconds on an iPhone 15. Do not calculate like that while the script loads, because until then Node.js receives no messages and answers no requests. What Node.js has built in is not written in JavaScript and much faster, such as `crypto.scrypt()` for passwords.
+
+A CPU profile shows what takes long. Put this at the top of the script:
+
+```js
+const fs = require('node:fs');
+const { Session } = require('node:inspector');
+
+const session = new Session();
+session.connect();
+session.post('Profiler.enable');
+session.post('Profiler.start');
+
+setTimeout(() => {
+  session.post('Profiler.stop', (error, { profile }) => {
+    fs.writeFileSync('start.cpuprofile', JSON.stringify(profile));
+  });
+}, 10_000);
+```
+
+Ten seconds after the start, the file is in the working directory. Copy it to the computer, and open it in Visual Studio Code or in the **Performance** panel of Chrome:
+
+```sh
+# iOS, with the name of your iPhone
+xcrun devicectl device copy from --device 'My iPhone' --domain-type appDataContainer \
+  --domain-identifier com.example.app --destination start.cpuprofile \
+  --source 'Library/Application Support/start.cpuprofile'
+
+# Android, with a debug build
+adb exec-out run-as com.example.app cat files/start.cpuprofile > start.cpuprofile
+```
+
+In an ES module, `import` runs before all other lines. To see your imports in the profile, load them with `await import()` below these lines instead.
+
+If Node.js stops by itself, the option `--cpu-prof` is enough. It writes the profile to the working directory at the end.
 
 **Crash reports.** To see function names when an app crashes inside Node.js, take the symbols from the release on GitHub:
 

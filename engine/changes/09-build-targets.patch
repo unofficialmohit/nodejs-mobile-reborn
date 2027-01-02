@@ -8,12 +8,12 @@ out cctest and openssl-cli, two programs that are not part of a library.
 Add the Apple frameworks that know which certificates the phone trusts,
 and polywasm, which stands in for WebAssembly on iOS.
 ---
- node.gyp  |  9 +++++++--
+ node.gyp  | 12 +++++++++---
  node.gypi | 19 ++++++++++++++++---
- 2 files changed, 23 insertions(+), 5 deletions(-)
+ 2 files changed, 25 insertions(+), 6 deletions(-)
 
 diff --git a/node.gyp b/node.gyp
-index 77fd3a15d7..f10f2926e3 100644
+index 77fd3a15d7..8b83683f3a 100644
 --- a/node.gyp
 +++ b/node.gyp
 @@ -78,6 +78,9 @@
@@ -26,7 +26,17 @@ index 77fd3a15d7..f10f2926e3 100644
        '<@(node_builtin_shareable_builtins)',
      ],
      'node_sources': [
-@@ -1521,7 +1524,8 @@
+@@ -1142,7 +1145,8 @@
+             '<@(deps_files)',
+           ],
+         }],
+-        ['node_use_node_snapshot=="true"', {
++        # mobile: not on iOS, where tools/mobile/build-ios.sh makes the snapshot.
++        ['node_use_node_snapshot=="true" and OS!="ios"', {
+           'dependencies': [
+             'node_mksnapshot',
+           ],
+@@ -1521,7 +1525,8 @@
            'ldflags': [ '-I<(SHARED_INTERMEDIATE_DIR)' ]
          }],
          # Skip cctest while building shared lib node for Windows
@@ -36,7 +46,7 @@ index 77fd3a15d7..f10f2926e3 100644
            'type': 'none',
          }],
          [ 'node_shared=="true"', {
-@@ -1682,7 +1686,8 @@
+@@ -1682,7 +1687,8 @@
          [ 'node_shared_libuv=="false"', {
            'dependencies': [ 'deps/uv/uv.gyp:libuv#host' ],
          }],

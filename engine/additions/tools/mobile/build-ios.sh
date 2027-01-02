@@ -58,8 +58,6 @@ languages=$(awk '!/^#/ { printf ",%s", $1; for (i = 2; i <= NF; i++) printf ",%s
   --v8-lite-mode \
   --v8-disable-maglev \
   --v8-enable-temporal-support \
-  --without-node-snapshot \
-  --without-node-code-cache \
   --without-amaro \
   --without-lief \
   --without-ffi
@@ -75,7 +73,9 @@ while IFS= read -r lib; do
 done <<< "$list"
 # Build the archives themselves, not the `node` program that would link them.
 root=$(pwd -P) # gyp writes resolved paths into the makefiles
-make -C out BUILDTYPE=Release -j"$jobs" "${archives[@]/#/$root/}"
+build_archives() { make -C out BUILDTYPE=Release -j"$jobs" "${archives[@]/#/$root/}"; }
+git checkout -q src/node_snapshot_stub.cc # an earlier build replaced it, see below
+build_archives
 
 # Rust code is not a gyp library, so it is not in the list above.
 rust_lib=$(find out/Release/obj/gen/cargo/target -name 'libnode_crates.a' -path "*/$rust/*" | head -n1)
@@ -105,12 +105,39 @@ exports=out/exports.list
   sed -E '/^(#|$)/d; s/^/_/' tools/mobile/exports.txt
   echo '_node_mobile_*'
 } > "$exports"
-xcrun -sdk "$sdk" clang++ -target "$target" -dynamiclib \
-  -Wl,-exported_symbols_list,"$exports" -Wl,-dead_strip \
-  -install_name @rpath/NodeMobile.framework/NodeMobile \
-  "$OUT/$SLICE/bridge.o" "${inputs[@]}" "$rust_lib" \
-  -framework CoreFoundation -framework Security \
-  -o "$framework/NodeMobile"
+link() {
+  xcrun -sdk "$sdk" clang++ -target "$target" -dynamiclib \
+    -Wl,-exported_symbols_list,"$exports" -Wl,-dead_strip \
+    -install_name @rpath/NodeMobile.framework/NodeMobile \
+    "$OUT/$SLICE/bridge.o" "${inputs[@]}" "$rust_lib" \
+    -framework CoreFoundation -framework Security \
+    -o "$1"
+}
+
+# Node.js starts 40% faster from a snapshot, which has the memory it needs at the
+# start and its own JavaScript in compiled form. V8 only takes one that was made by the
+# same version with the same settings, so the library makes its own. This Mac can run
+# it, because its processor is of the same kind. Only the name of the system in the
+# file has to change. The result is C++ code, and replaces the file which says that
+# there is no snapshot.
+maker=out/snapshot
+rm -rf "$maker"
+mkdir -p "$maker"
+link "$maker/phone.dylib"
+xcrun vtool -set-build-version macos 13.3 13.3 -replace \
+  -output "$maker/libnode.dylib" "$maker/phone.dylib"
+xcrun install_name_tool -id @executable_path/libnode.dylib "$maker/libnode.dylib"
+codesign --force --sign - "$maker/libnode.dylib"
+cat > "$maker/node.cc" <<'CC'
+namespace node { int Start(int argc, char* argv[]); }
+int main(int argc, char* argv[]) { return node::Start(argc, argv); }
+CC
+xcrun -sdk macosx clang++ -target arm64-apple-macos13.3 \
+  "$maker/node.cc" "$maker/libnode.dylib" -o "$maker/node"
+(cd "$maker" && env -u NODE_OPTIONS ./node --build-snapshot node:generate_default_snapshot_source)
+cp "$maker/snapshot.cc" src/node_snapshot_stub.cc
+build_archives
+link "$framework/NodeMobile"
 # The names of the functions, for crash reports. It warns that there is no debug
 # information, which is right: lines of source code would take gigabytes.
 rm -rf "$framework.dSYM"

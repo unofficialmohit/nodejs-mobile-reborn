@@ -7,7 +7,7 @@ description: What Node.js cannot do in a React Native app, and how much the app 
 
 - Node.js cannot be restarted without restarting the app process.
 - `child_process` cannot start Node.js again or run programs that packages bring along. iOS does not allow apps to start other programs, and Android does not allow it for files in the storage of the app. Use worker threads instead.
-- iOS does not allow apps to create machine code, so JavaScript is only interpreted there. CPU-intensive code is slower than on Android, and [WebAssembly](/docs/guides/webassembly-on-ios) runs through a much slower JavaScript implementation.
+- iOS does not allow apps to create machine code, so JavaScript is only interpreted there. CPU-intensive code is [slower than on Android](/react-native/api-nodejs#slow-code), and [WebAssembly](/docs/guides/webassembly-on-ios) runs through a much slower JavaScript implementation.
 - Node.js does not run `.ts` files. [Compile them to JavaScript](/docs/guides/typescript) before you build the app.
 - `dns.resolve()` and similar functions read the DNS servers of the phone [only once](/docs/guides/dns). `fetch`, `http` and `dns.lookup()` are not affected.
 - `Intl` knows [16 languages](/docs/guides/languages) with all their regions, and uses English for others.
@@ -19,4 +19,4 @@ description: What Node.js cannot do in a React Native app, and how much the app 
 
 ## App size
 
-Node.js takes up 55 to 61 MB on the device. The download of the app grows by 20 to 23 MB. On Android, publish an App Bundle, so that every user only gets the architecture of their device.
+Node.js takes up 55 to 62 MB on the device. The download of the app grows by 20 to 23 MB. On Android, publish an App Bundle, so that every user only gets the architecture of their device.

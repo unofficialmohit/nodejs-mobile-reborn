@@ -114,11 +114,11 @@ Listening goes on until you call `cancel()`. Letting go of the subscription does
 
 ## Speed
 
-iOS does not allow a JIT compiler, so heavy computation is much slower than on a computer or on Android. Scripts that mostly wait for the network or for files hardly notice it. [WebAssembly](/docs/guides/webassembly-on-ios) works through a replacement, with limits.
+iOS does not allow a JIT compiler, so heavy computation is much slower than on a computer or on Android. Scripts that mostly wait for the network or for files hardly notice it. A [CPU profile](/docs/guides/debug-and-measure) shows what takes long. [WebAssembly](/docs/guides/webassembly-on-ios) works through a replacement, with limits.
 
 ## In the background
 
-iOS suspends an app in the background and may close its listening sockets. A server has to [listen again](/docs/guides/keep-a-server-working-after-the-app-was-in-the-background) afterwards.
+When the phone is locked while the app is in the background, iOS takes the ports of the app away. A server has to [listen again](/docs/guides/keep-a-server-working-after-the-app-was-in-the-background) afterwards.
 
 ## Simulators on Intel processors
 

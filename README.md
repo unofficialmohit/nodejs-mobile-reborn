@@ -11,7 +11,7 @@ The library follows Node.js LTS. A new LTS version is picked up, built, tested a
 | Oldest system | 7.0 (API 24) | 16.5 |
 | Processors | arm64-v8a, armeabi-v7a, x86_64 | arm64 devices, arm64 simulator |
 
-[CHANGELOG.md](CHANGELOG.md) lists which Node.js each version contains. In the examples below, replace `1.1.0` with the version you want.
+[CHANGELOG.md](CHANGELOG.md) lists what changed in each version. In the examples below, replace `1.2.0` with the version you want.
 
 ## Your JavaScript
 
@@ -48,7 +48,7 @@ android {
 }
 
 dependencies {
-    implementation("io.github.unofficialmohit:nodejs-mobile-reborn:1.1.0")
+    implementation("io.github.unofficialmohit:nodejs-mobile-reborn:1.2.0")
 }
 ```
 
@@ -80,7 +80,7 @@ platform :ios, '16.5'
 target 'YourApp' do
   use_frameworks! # optional: it also works without, and with linkage: :static
   pod 'nodejs-mobile-reborn',
-      :git => 'https://github.com/unofficialmohit/nodejs-mobile-reborn.git', :tag => '1.1.0'
+      :git => 'https://github.com/unofficialmohit/nodejs-mobile-reborn.git', :tag => '1.2.0'
 end
 ```
 
