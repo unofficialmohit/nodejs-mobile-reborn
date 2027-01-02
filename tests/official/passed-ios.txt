@@ -611,10 +611,6 @@ module-hooks/test-module-hooks-resolve-load-builtin-override-both
 module-hooks/test-module-hooks-resolve-load-builtin-override-both-prefix
 module-hooks/test-module-hooks-resolve-load-builtin-redirect
 module-hooks/test-module-hooks-resolve-load-builtin-redirect-prefix
-module-hooks/test-module-hooks-resolve-load-import-inline-typescript
-module-hooks/test-module-hooks-resolve-load-import-inline-typescript-override
-module-hooks/test-module-hooks-resolve-load-require-inline-typescript
-module-hooks/test-module-hooks-resolve-load-require-inline-typescript-override
 module-hooks/test-module-hooks-resolve-require-resolve-builtin
 module-hooks/test-module-hooks-resolve-require-resolve-consistency
 module-hooks/test-module-hooks-resolve-require-resolve-create-require
@@ -1389,7 +1385,6 @@ parallel/test-debugger-probe-target-syntax-error
 parallel/test-debugger-probe-text
 parallel/test-debugger-probe-text-special-values
 parallel/test-debugger-probe-timeout
-parallel/test-debugger-probe-typescript
 parallel/test-debugger-profile
 parallel/test-debugger-profile-command
 parallel/test-debugger-random-port

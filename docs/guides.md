@@ -118,21 +118,21 @@ Some projects need more:
 - **Decorators that need the types,** as in NestJS and TypeORM. `esbuild` leaves the types out, so let `tsc` compile first. Add `"experimentalDecorators": true`, `"emitDecoratorMetadata": true`, `"rootDir": "src"` and `"outDir": "build"` to `tsconfig.json`. In the build command, replace `tsc --noEmit` with `tsc` and `src/main.ts` with `build/main.js`.
 - **Errors that name the line in the TypeScript.** Add `--sourcemap` to `esbuild`, and set `NODE_OPTIONS` to `--enable-source-maps` before `start`.
 
-### Without a build
+### `.ts` files do not run on the phone
 
-Node.js can also run a `.ts` file as it is, by ignoring the types. That is enough for a small script, with these limits:
+Node.js on a computer can run a `.ts` file as it is, by ignoring the types. Since version 1.1.0 of this library, it cannot do so on a phone. The part that does it, Amaro, took 3 MB in every app, and the build above makes it unnecessary. You see one of these errors:
 
-- `enum`, decorators, and `constructor(private name: string)` are errors.
-- An import has to name the whole file: `./users.ts`, not `./users`.
-- Types need `import type`, or they are looked up as values.
-- `tsconfig.json` is ignored, and with it short paths such as `@/users`.
-- Nothing checks the types.
+- `ERR_UNKNOWN_FILE_EXTENSION` from `import`
+- `SyntaxError` from `require`, or if the `.ts` file is the script that you start
+- `ERR_NO_TYPESCRIPT` from `module.stripTypeScriptTypes()`
 
-On iOS, reading the file goes through the [replacement for WebAssembly](#webassembly-on-ios), so the start takes longer.
+`process.features.typescript` is `false`. Versions up to 1.0.1 run `.ts` files.
 
 ## Packages with native code
 
 A `.node` file made on a computer does not load on a phone. The package has to be compiled for each platform, and it has to use Node-API, which most native packages do. The headers are in the npm package `node-api-headers`.
+
+The library exports Node-API, libuv, and the public functions of V8 and Node.js. What else is inside, such as OpenSSL, SQLite and zlib, cannot be used from outside since version 1.1.0. A package that needs one of them has to bring its own.
 
 **Android.** Take `libnode.so` from the `jni` folder of the AAR, which is a zip file, and link to it. Without `-lnode` the package compiles but fails to load.
 
@@ -177,7 +177,7 @@ ivy {
 The library has another name there. In the app's `build.gradle.kts`:
 
 ```kotlin
-implementation("nodejs.mobile.reborn:nodejs-mobile-reborn:1.0.0@aar")
+implementation("nodejs.mobile.reborn:nodejs-mobile-reborn:1.1.0@aar")
 ```
 
 Both names stand for the same library, so use only one of them in an app.
@@ -192,7 +192,10 @@ Set `NODE_OPTIONS` before `start`: `Os.setenv("NODE_OPTIONS", "--inspect", true)
 
 `--cpu-prof` writes a profile to the working directory when Node.js stops.
 
-To see function names when Android reports a crash inside Node.js, upload `android-symbols-<version>.zip` from the release to Play Console. If your app has symbols of its own, put both in one zip file.
+**Crash reports.** To see function names when an app crashes inside Node.js, take the symbols from the release on GitHub:
+
+- Android: upload `android-symbols-<version>.zip` to Play Console. If your app has symbols of its own, put both in one zip file.
+- iOS: unpack `ios-symbols-<version>.zip`, which exists since version 1.1.0. Put the `.dSYM` folder in `dSYMs` of the archive of your app, before you upload it. In Xcode's Organizer, **Show in Finder** and then **Show Package Contents** open the archive.
 
 ## DNS
 
@@ -200,7 +203,13 @@ To see function names when Android reports a crash inside Node.js, upload `andro
 
 ## Languages
 
-`Intl` formats dates, numbers and lists in Arabic, Bengali, Chinese, English, French, German, Hindi, Indonesian, Italian, Japanese, Korean, Portuguese, Russian, Spanish, Turkish and Urdu, with all their regions, such as `en-IN`, `es-MX` and `zh-TW`. Any other language gives English. Time zones are complete, and `Intl.Segmenter` splits text of any language. `Intl.DisplayNames` has the names of currencies, but not of languages and countries.
+`Intl` formats dates, numbers and lists in Arabic, Bengali, Chinese, English, French, German, Hindi, Indonesian, Italian, Japanese, Korean, Portuguese, Russian, Spanish, Turkish and Urdu, with all their regions, such as `en-IN`, `es-MX` and `zh-TW`. Any other language gives English. Time zones are complete, and `Intl.Segmenter` splits text of any language. `Intl.DisplayNames` has the names of countries, languages, scripts and currencies in the languages above, since version 1.1.0:
+
+```js
+new Intl.DisplayNames('en', { type: 'region' }).of('IN'); // India
+new Intl.DisplayNames('hi', { type: 'region' }).of('IN'); // भारत
+new Intl.DisplayNames('de', { type: 'language' }).of('pt-BR'); // Brasilianisches Portugiesisch
+```
 
 Without a language, `Intl` and `toLocaleString()` use US English, because Node.js does not know which language the phone is set to. Send it to your script and name it there:
 

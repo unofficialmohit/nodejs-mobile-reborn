@@ -41,6 +41,10 @@ A script ends when it has nothing left to do, as on a computer. A listener, a se
 
 **`.node` file, `dlopen failed`, `invalid ELF header`, `mach-o file`.** The package has native code that was compiled for your computer. It has to be [compiled for the phone](/docs/guides/packages-with-native-code).
 
+**`ERR_UNKNOWN_FILE_EXTENSION` for a `.ts` file, or a `SyntaxError` at a type.** Node.js on the phone does not run TypeScript. [Compile it first](/docs/guides/typescript).
+
+**`cannot locate symbol` or `symbol not found` for a function of OpenSSL, SQLite or zlib.** The library [does not export them](/docs/guides/packages-with-native-code). The package has to bring its own.
+
 **`WebAssembly` errors on iOS.** Some features are [not supported there](/docs/guides/webassembly-on-ios).
 
 ## The app does not build

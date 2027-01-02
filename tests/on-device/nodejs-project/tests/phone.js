@@ -23,7 +23,9 @@ const tests = {
   },
 
   'Files can be written in the working and temporary directories'() {
-    for (const dir of [process.cwd(), os.tmpdir(), os.homedir()]) {
+    // An iPhone refuses files in the home directory itself, only a simulator allows them.
+    const home = process.platform === 'ios' ? [] : [os.homedir()];
+    for (const dir of [process.cwd(), os.tmpdir(), ...home]) {
       const file = path.join(dir, `node-test-${process.pid}`);
       fs.writeFileSync(file, 'ok');
       assert.equal(fs.readFileSync(file, 'utf8'), 'ok');

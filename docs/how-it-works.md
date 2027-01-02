@@ -40,7 +40,7 @@ Node.js at the version in engine/node-version.txt
 | V8 | No crash-signal handler for WebAssembly, and no instructions that older iPads lack |
 | Android | No user switching, workers survive environment variables that Android hides, `os.cpus()` counts the processors, and errors go to stderr like on a computer |
 | iOS | Reads the system's certificates, and gets a JavaScript replacement for WebAssembly, which `fetch` needs |
-| Language data | Keeps the rules for splitting text, without which `Intl.Segmenter` would crash the app |
+| Language data | Keeps the rules for splitting text, without which `Intl.Segmenter` would crash the app, and the names of countries and languages |
 | Version | `process.versions.mobile` |
 
 `tools/engine/get-source.sh` downloads Node.js, applies everything, and compares the result with the hash in [source-hash.txt](../engine/source-hash.txt). A build can therefore only ever compile what this repository describes.
@@ -55,7 +55,8 @@ Node.js at the version in engine/node-version.txt
 - **V8 without a JIT on iOS**, because Apple does not allow one.
 - **Rust** is needed for `Temporal`, which Node.js 26 has on by default.
 - **16 languages for `Intl`**, listed in [languages.txt](../engine/additions/tools/mobile/languages.txt). All of them would add 25 MB.
-- **Left out:** single-executable apps and FFI, which have no use in an app.
+- **Left out:** single-executable apps and FFI, which have no use in an app, and Amaro, which runs `.ts` files. It takes 3 MB, and [compiling them first](guides.md#typescript) does more.
+- **Only the public functions are exported**, those in [exports.txt](../engine/additions/tools/mobile/exports.txt): Node-API, libuv, and what V8 and Node.js mark as public. Native addons need no others.
 
 ## Step 4: Connect the app and the script
 
@@ -77,7 +78,7 @@ A test app on each platform runs the [JavaScript tests](../tests/on-device/nodej
 | File | What it tests |
 |---|---|
 | `basics.js` | The language, timers, errors, warnings, the process, global functions, deep recursion, memory |
-| `modules.js` | `require`, `import`, TypeScript, packages in `node_modules`, hooks, the compile cache |
+| `modules.js` | `require`, `import`, packages in `node_modules`, hooks, the compile cache |
 | `files.js` | Files, folders, copying, searching, streams, watching for changes, paths |
 | `data.js` | Buffers, streams, compression, events, URLs, dates, `Temporal`, `Intl`, `repl`, `diagnostics_channel` |
 | `crypto.js` | Hashes, encryption, signatures and keys, checked against the values in the standards |

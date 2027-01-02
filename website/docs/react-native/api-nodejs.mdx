@@ -28,6 +28,12 @@ import { app, channel } from 'nodejs-mobile-react-native-reborn/rn-bridge';
 
 There is nothing else to install, and you do not add anything to the `package.json` of the Node.js project. The bridge becomes part of the project when the app is built. TypeScript finds the types in the `node_modules` of your app, and also needs `@types/node`.
 
+If you write the Node.js side in TypeScript, in a folder of its own, install the package there for its types. That does not install React or React Native:
+
+```sh
+npm install --save-dev nodejs-mobile-react-native-reborn @types/node
+```
+
 Node.js uses CommonJS for `.js` files, unless the `package.json` of the Node.js project contains `"type": "module"`. The short name `rn-bridge` works as well: `require('rn-bridge')`.
 
 If the name `app` is already taken, for example by an Express app, choose another one:
@@ -82,3 +88,9 @@ app.on('resume', () => {
   server.listen(port);
 });
 ```
+
+## Faster starts \{#compile-cache}
+
+Node.js keeps the compiled form of your scripts and packages in the cache directory of the app, and loads that at the next start. It writes it five seconds after the start, and again whenever the app goes to the background. There is nothing to set up.
+
+To turn it off, set [`NODE_DISABLE_COMPILE_CACHE`](/react-native/configuration#environment-variables-of-nodejs).

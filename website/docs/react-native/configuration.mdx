@@ -32,4 +32,20 @@ All settings are optional and belong in the `package.json` of your app:
 | `NODEJS_MOBILE_MIRROR` | A URL to download all files from, instead of Maven Central, GitHub and nodejs.org |
 | `NODEJS_MOBILE_BUILD_NATIVE_MODULES` | `0` turns off compiling native addons |
 
-These are for your computer. To set variables for the script on the phone, use the [`env` option of `start`](/react-native/api-react-native#start).
+These are for your computer.
+
+## Environment variables of Node.js
+
+To set variables for the script on the phone, use the [`env` option of `start`](/react-native/api-react-native#start):
+
+```ts
+nodejs.start('main.js', { env: { NODE_DISABLE_COMPILE_CACHE: '1' } });
+```
+
+| Variable | Description |
+|---|---|
+| `NODE_DISABLE_COMPILE_CACHE` | `1` turns off the [cache for compiled code](/react-native/api-nodejs#compile-cache) |
+| `NODE_COMPILE_CACHE` | Another folder for that cache. The package sets it to the cache directory of the app |
+| `NODE_OPTIONS` | [Options of Node.js](/docs/api/environment#useful-options), such as a limit for the memory |
+
+The library has [more of them](/docs/api/environment#useful-variables).

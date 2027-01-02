@@ -9,7 +9,9 @@
 #
 # Needs Rust with the iOS target installed, for Temporal.
 #
-# CONFIGURE_ONLY=1 stops after generating the makefiles.
+# Writes <output-dir>/<slice>/NodeMobile.framework, and the names of its functions
+# for crash reports in NodeMobile.framework.dSYM next to it. CONFIGURE_ONLY=1 stops
+# after generating the makefiles.
 set -euo pipefail
 
 SLICE=${1:?slice} OUT=${2:?output directory}
@@ -30,6 +32,12 @@ export CARGO_BUILD_TARGET=$rust
 # fields that V8 only has with WebAssembly, and that does not compile here.
 export GYP_DEFINES="host_os=mac target_arch=arm64 iossim=$sim v8_postmortem_support=0"
 
+# The sources mark what is public, and the compiler hides everything else. The linker
+# then leaves out what nobody can use. See also exports.txt.
+public="-fvisibility=hidden -DBUILDING_V8_SHARED -DBUILDING_V8_PLATFORM_SHARED"
+export CFLAGS="${CFLAGS:-} $public"
+export CXXFLAGS="${CXXFLAGS:-} $public -fvisibility-inlines-hidden"
+
 # Every language, and every region as language_REGION.
 languages=$(awk '!/^#/ { printf ",%s", $1; for (i = 2; i <= NF; i++) printf ",%s_%s", $1, $i }' \
   tools/mobile/languages.txt)
@@ -37,7 +45,8 @@ languages=$(awk '!/^#/ { printf ",%s", $1; for (i = 2; i <= NF; i++) printf ",%s
 # Apple does not let apps generate machine code, so V8 runs jitless. Lite mode
 # leaves the JIT compilers and V8's WebAssembly engine out of the binary;
 # deps/polywasm stands in for the latter.
-# LIEF (single-executable apps) and FFI have no use inside a sandboxed app.
+# LIEF (single-executable apps) and FFI have no use inside a sandboxed app. Amaro runs
+# .ts files as they are. It takes 3 MB, and a bundler does more, see docs/guides.md.
 ./configure \
   --dest-os=ios \
   --dest-cpu=arm64 \
@@ -51,6 +60,7 @@ languages=$(awk '!/^#/ { printf ",%s", $1; for (i = 2; i <= NF; i++) printf ",%s
   --v8-enable-temporal-support \
   --without-node-snapshot \
   --without-node-code-cache \
+  --without-amaro \
   --without-lief \
   --without-ffi
 
@@ -78,10 +88,11 @@ mkdir -p "$framework/Headers" "$framework/Modules"
 xcrun -sdk "$sdk" clang++ -target "$target" -std=gnu++20 -O2 -fvisibility=default \
   -fno-exceptions -fno-rtti -I src -c src/mobile/bridge.cc -o "$OUT/$SLICE/bridge.o"
 
-# -force_load keeps symbols nothing here refers to, above all the Node-API
-# functions that native addons look up at runtime. V8's compiler and builtin
-# generators are the exception: they only matter while building, so the linker
-# takes just the parts something refers to.
+# -force_load takes everything from the archives, and -dead_strip then leaves out what
+# neither this library nor exports.txt refers to. Without -force_load, the Node-API
+# functions that native addons look up at runtime would be missing. V8's compiler and
+# builtin generators are the exception: they only matter while building, so the
+# linker takes just the parts something refers to.
 inputs=()
 for lib in "${archives[@]}"; do
   case "$lib" in
@@ -89,11 +100,21 @@ for lib in "${archives[@]}"; do
     *) inputs+=("-Wl,-force_load,$lib") ;;
   esac
 done
+exports=out/exports.list
+{
+  sed -E '/^(#|$)/d; s/^/_/' tools/mobile/exports.txt
+  echo '_node_mobile_*'
+} > "$exports"
 xcrun -sdk "$sdk" clang++ -target "$target" -dynamiclib \
+  -Wl,-exported_symbols_list,"$exports" -Wl,-dead_strip \
   -install_name @rpath/NodeMobile.framework/NodeMobile \
   "$OUT/$SLICE/bridge.o" "${inputs[@]}" "$rust_lib" \
   -framework CoreFoundation -framework Security \
   -o "$framework/NodeMobile"
+# The names of the functions, for crash reports. It warns that there is no debug
+# information, which is right: lines of source code would take gigabytes.
+rm -rf "$framework.dSYM"
+xcrun dsymutil "$framework/NodeMobile" -o "$framework.dSYM"
 xcrun strip -x "$framework/NodeMobile"
 rm "$OUT/$SLICE/bridge.o"
 

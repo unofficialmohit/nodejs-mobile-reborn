@@ -11,7 +11,7 @@ The library follows Node.js LTS. A new LTS version is picked up, built, tested a
 | Oldest system | 7.0 (API 24) | 16.5 |
 | Processors | arm64-v8a, armeabi-v7a, x86_64 | arm64 devices, arm64 simulator |
 
-[CHANGELOG.md](CHANGELOG.md) lists which Node.js each version contains. In the examples below, replace `1.0.0` with the version you want.
+[CHANGELOG.md](CHANGELOG.md) lists which Node.js each version contains. In the examples below, replace `1.1.0` with the version you want.
 
 ## Your JavaScript
 
@@ -48,7 +48,7 @@ android {
 }
 
 dependencies {
-    implementation("io.github.unofficialmohit:nodejs-mobile-reborn:1.0.0")
+    implementation("io.github.unofficialmohit:nodejs-mobile-reborn:1.1.0")
 }
 ```
 
@@ -80,7 +80,7 @@ platform :ios, '16.5'
 target 'YourApp' do
   use_frameworks! # optional: it also works without, and with linkage: :static
   pod 'nodejs-mobile-reborn',
-      :git => 'https://github.com/unofficialmohit/nodejs-mobile-reborn.git', :tag => '1.0.0'
+      :git => 'https://github.com/unofficialmohit/nodejs-mobile-reborn.git', :tag => '1.1.0'
 end
 ```
 
@@ -109,7 +109,8 @@ There is no build for simulators on Intel processors. If Xcode builds your app f
 - **Packages with native code** (`.node` files) have to be [compiled for the phone](docs/guides.md#packages-with-native-code). Packages in plain JavaScript work as they are.
 - **Starting other programs** is not possible on iOS, and `child_process.fork` and `cluster` work on neither, because there is no `node` program to start. Use `worker_threads`.
 - **In the background** the system pauses or ends your app, and Node.js with it. On iOS, a server has to [listen again](docs/guides.md#keep-a-server-working-after-the-app-was-in-the-background) afterwards.
-- **`Intl` knows 16 languages** with all their regions, from Arabic to Chinese. You can [add the others](docs/guides.md#languages).
+- **`.ts` files do not run as they are**, unlike with Node.js on a computer. [Compile them first](docs/guides.md#typescript).
+- **`Intl` knows 16 languages** with all their regions, from Arabic to Chinese, and the names of countries and languages in each of them. You can [add the others](docs/guides.md#languages).
 - **Node.js options** go in the `NODE_OPTIONS` environment variable, before `start`. For example, to limit memory: `Os.setenv("NODE_OPTIONS", "--max-old-space-size=256", true)` on Android, `setenv("NODE_OPTIONS", "--max-old-space-size=256", 1)` on iOS.
 - **App Store privacy manifest:** the library brings its own, for file dates, timers and free disk space. It declares no tracking and no data collection. What your script collects belongs in your app's manifest.
 - The library adds two Android permissions, `INTERNET` and `ACCESS_NETWORK_STATE`. Neither asks the user anything.
@@ -119,7 +120,7 @@ There is no build for simulators on Intel processors. If Xcode builds your app f
 
 ## Versions
 
-Every Node.js LTS update raises the minor version by one: 1.0.0, 1.1.0, 1.2.0. This is also true when a new LTS line begins, such as Node.js 27 after 26, which can remove things your script uses. Name an exact version, as above, and change it when you are ready to test.
+Every Node.js LTS update raises the minor version by one, for example from 1.1.0 to 1.2.0. So does a larger change to the library itself. A new LTS line, such as Node.js 27 after 26, is also only a minor version, although it can remove things your script uses. Name an exact version, as above, and change it when you are ready to test.
 
 ## Building it yourself
 

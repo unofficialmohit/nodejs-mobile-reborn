@@ -7,8 +7,8 @@
 // Node's own version stays in process.version. tools/release/bump-version.py writes
 // these lines; do not edit them by hand.
 #define NODE_MOBILE_MAJOR_VERSION 1
-#define NODE_MOBILE_MINOR_VERSION 0
-#define NODE_MOBILE_PATCH_VERSION 1
+#define NODE_MOBILE_MINOR_VERSION 1
+#define NODE_MOBILE_PATCH_VERSION 0
 
 #define NODE_MOBILE_VERSION_STRING                                             \
   NODE_STRINGIFY(NODE_MOBILE_MAJOR_VERSION)                                    \

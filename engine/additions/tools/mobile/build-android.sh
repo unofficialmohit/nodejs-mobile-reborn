@@ -47,8 +47,29 @@ export PATH="$PATH:$toolchain/bin"
 # The C++ library goes into libnode.so and stays hidden there. As a separate
 # libc++_shared.so it would clash with the copy of another library in the app,
 # which may come from an older NDK and lack functions that this one needs.
+# Only the functions in exports.txt can be used from outside. The list hides those of
+# the other libraries in here. For V8 and Node.js that is not enough, because their
+# internal functions are in the same namespaces, so the compiler hides what the
+# sources do not mark as public. An addon may use two more: c-ares gets the DNS
+# servers through ares_library_init*, and the compiler calls __emutls_get_address for
+# thread_local variables.
+mkdir -p out
+exports=$PWD/out/exports.version
+{
+  echo '{ global:'
+  sed -E '/^(#|$)/d; s/$/;/' tools/mobile/exports.txt
+  echo 'ares_library_init*; __emutls_get_address;'
+  echo 'local: *; };'
+} > "$exports"
+public="-fvisibility=hidden -DBUILDING_V8_SHARED -DBUILDING_V8_PLATFORM_SHARED"
+# -faddrsig tells the linker which functions nobody compares by address. Of those it
+# keeps only one when several are the same (--icf=safe).
+export CFLAGS="${CFLAGS:-} $public -faddrsig"
+export CXXFLAGS="${CXXFLAGS:-} $public -fvisibility-inlines-hidden -faddrsig"
+# The packed form of the relocations, which Android understands since version 6.
 export LDFLAGS="${LDFLAGS:-} -Wl,-z,max-page-size=16384 \
--static-libstdc++ -Wl,--exclude-libs,libc++_static.a:libc++abi.a"
+-static-libstdc++ -Wl,--exclude-libs,libc++_static.a:libc++abi.a \
+-Wl,--version-script=$exports -Wl,--icf=safe -Wl,--pack-dyn-relocs=android"
 export GYP_DEFINES="OS=android host_os=linux target_arch=$cpu v8_target_arch=$cpu \
 android_target_arch=$cpu android_ndk_path=$NDK android_ndk_sysroot=$toolchain/sysroot"
 
@@ -56,7 +77,8 @@ android_target_arch=$cpu android_ndk_path=$NDK android_ndk_sysroot=$toolchain/sy
 languages=$(awk '!/^#/ { printf ",%s", $1; for (i = 2; i <= NF; i++) printf ",%s_%s", $1, $i }' \
   tools/mobile/languages.txt)
 
-# LIEF (single-executable apps) and FFI have no use inside a sandboxed app.
+# LIEF (single-executable apps) and FFI have no use inside a sandboxed app. Amaro runs
+# .ts files as they are. It takes 3 MB, and a bundler does more, see docs/guides.md.
 ./configure \
   --dest-os=android \
   --dest-cpu="$cpu" \
@@ -66,6 +88,7 @@ languages=$(awk '!/^#/ { printf ",%s", $1; for (i = 2; i <= NF; i++) printf ",%s
   --with-intl=small-icu \
   --with-icu-locales="root$languages" \
   --v8-enable-temporal-support \
+  --without-amaro \
   --without-lief \
   --without-ffi
 

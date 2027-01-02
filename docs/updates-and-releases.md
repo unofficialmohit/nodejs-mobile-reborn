@@ -151,7 +151,7 @@ Keep a copy of the key and its password in a safe place, and never put either in
 
 **A release that is only on GitHub**: open **Actions > Maven Central > Run workflow** and enter its version. If it is on Maven Central already, nothing happens. A version there can never be changed or deleted.
 
-**The limit.** Maven Central is free for open source, but counts how many megabytes an account publishes in a month. The AAR alone has about 85 MB, which can be more than the limit. The page **Publishing > Usage Center** shows it. One month above it is no problem. If releases come every month, ask central-support@sonatype.com for a higher limit.
+**The limit.** Maven Central is free for open source, but counts how many megabytes an account publishes in a month. The AAR alone has about 70 MB, which can be more than the limit. The page **Publishing > Usage Center** shows it. One month above it is no problem. If releases come every month, ask central-support@sonatype.com for a higher limit.
 
 ## Good to know
 

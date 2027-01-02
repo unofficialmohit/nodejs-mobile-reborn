@@ -1,0 +1,26 @@
+# The functions that other native code may use: this library's own, and native
+# addons. Everything else stays inside, which makes the library smaller and its
+# calls to itself faster. The build scripts read this. * stands for any text.
+#
+# The sources mark their public functions, and the scripts hide all others. So a
+# pattern such as _ZN2v8* takes only what the headers of V8 offer.
+
+# Node-API, and how an addon without it registers itself
+napi_*
+node_api_*
+node_module_register
+
+# libuv
+uv_*
+
+# The C++ interfaces of V8 and Node.js. _ZN is a function or a variable, _ZNK a
+# const method, and _ZT? a table that the compiler makes for a class.
+_ZN2v8*
+_ZNK2v8*
+_ZT?N2v8*
+_ZN6cppgc*
+_ZNK6cppgc*
+_ZT?N6cppgc*
+_ZN4node*
+_ZNK4node*
+_ZT?N4node*

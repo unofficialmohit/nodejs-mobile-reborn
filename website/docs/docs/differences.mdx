@@ -13,7 +13,7 @@ Nearly everything works as on a computer. This page lists what does not.
 | WebAssembly | Yes | Through a [replacement in JavaScript](/docs/guides/webassembly-on-ios), slow and with limits |
 | Worker threads | Yes | Yes |
 | SQLite, `node:sqlite` | Yes | Yes |
-| Running `.ts` files | [With limits](/docs/guides/typescript) | With limits, and a slower start |
+| Running `.ts` files | No, [compile them first](/docs/guides/typescript) | No, compile them first |
 | Packages with native code | [Compiled for Android](/docs/guides/packages-with-native-code) | Compiled for iOS, as a framework in the app |
 | `child_process.fork`, `cluster` | No | No |
 | `child_process.exec`, `spawn` | Only programs of the system | No |
@@ -47,4 +47,4 @@ There is no `node` program on the phone, so `child_process.fork` and `cluster` h
 
 ## App size
 
-Node.js takes up 75 to 80 MB on the device. The download from the store is much smaller, because it is compressed.
+Node.js takes up 55 to 61 MB on the device. The download from the store grows by 20 to 23 MB, because it is compressed.

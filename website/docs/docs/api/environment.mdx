@@ -46,6 +46,7 @@ Your own variables work the same way. The script reads them from `process.env`.
 | `NODE_OPTIONS` | [Options of Node.js](https://nodejs.org/docs/latest-v26.x/api/cli.html#node_optionsoptions), separated by spaces |
 | `NODE_EXTRA_CA_CERTS` | A file with [certificates of your own](/docs/guides/certificates-and-local-networks) |
 | `NODE_ICU_DATA` | A folder with the data for [more languages](/docs/guides/languages) |
+| `NODE_COMPILE_CACHE` | A folder where Node.js keeps compiled code for a faster start. See below |
 
 ## Useful options
 
@@ -56,8 +57,25 @@ Your own variables work the same way. The script reads them from `process.env`.
 | `--cpu-prof` | Writes a [profile](/docs/guides/debug-and-measure) when Node.js stops |
 | `--enable-source-maps` | Errors name the line in the [TypeScript](/docs/guides/typescript) |
 
+## Keep compiled code \{#compile-cache}
+
+With `NODE_COMPILE_CACHE`, Node.js loads scripts and packages faster from the second start on. It writes the cache when it exits, which hardly ever happens in an app. So write it yourself, once the script has loaded its packages:
+
+```js
+const { flushCompileCache } = require('node:module');
+setTimeout(flushCompileCache, 5000).unref();
+```
+
+Use a folder in the cache directory of the app. The [React Native package](/react-native/api-nodejs#compile-cache) does all of this by itself.
+
 ## What is already set
 
 On Android, the library sets `HOME` to the files directory and `TMPDIR` to the cache directory of the app. On iOS, the system sets both.
+
+An iPhone does not allow files directly in `HOME`, although a simulator does. If a package wants to keep files there, give it another folder before you load it:
+
+```js
+process.env.HOME = process.cwd();
+```
 
 On Android, `TZ` has no effect: local time always follows the time zone of the phone.

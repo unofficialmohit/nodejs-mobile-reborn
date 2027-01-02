@@ -113,6 +113,13 @@ jobs:
             plutil -lint "$(dirname "$binary")/PrivacyInfo.xcprivacy"
           done
           ditto -c -k --keepParent build/ios/NodeMobile.xcframework "dist/NodeMobile-$(cat VERSION).xcframework.zip"
+          # To show function names in crash reports. The framework itself has no longer any
+          # but those that apps can call. Both have to have the same number.
+          library=$(dwarfdump --uuid build/ios/device/NodeMobile.framework/NodeMobile | awk '{print $2}')
+          symbols=$(dwarfdump --uuid build/ios/device/NodeMobile.framework.dSYM | awk '{print $2}')
+          echo "Library $library, symbols $symbols"
+          [ -n "$library" ] && [ "$library" = "$symbols" ] || { echo "::error::The symbols belong to another build"; exit 1; }
+          ditto -c -k --keepParent build/ios/device/NodeMobile.framework.dSYM "dist/ios-symbols-$(cat VERSION).zip"
       - name: Test on a simulator
         timeout-minutes: 60 # it takes 11
         run: |

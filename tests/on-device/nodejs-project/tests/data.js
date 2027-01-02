@@ -265,6 +265,22 @@ module.exports = {
     assert.deepEqual(['z', 'ö', 'o'].sort(new Intl.Collator('tr').compare), ['o', 'ö', 'z']);
   },
 
+  'Intl knows the names of countries and languages'() {
+    const name = (language, type, code) => new Intl.DisplayNames(language, { type }).of(code);
+    assert.equal(name('en', 'region', 'IN'), 'India');
+    assert.equal(name('en', 'language', 'pt-BR'), 'Brazilian Portuguese');
+    assert.equal(name('en', 'script', 'Deva'), 'Devanagari');
+    assert.equal(name('en', 'currency', 'EUR'), 'Euro');
+    const germany = {
+      ar: 'ألمانيا', bn: 'জার্মানি', de: 'Deutschland', en: 'Germany', es: 'Alemania', fr: 'Allemagne',
+      hi: 'जर्मनी', id: 'Jerman', it: 'Germania', ja: 'ドイツ', ko: '독일', pt: 'Alemanha',
+      ru: 'Германия', tr: 'Almanya', ur: 'جرمنی', zh: '德国',
+    };
+    for (const [language, country] of Object.entries(germany)) {
+      assert.equal(name(language, 'region', 'DE'), country);
+    }
+  },
+
   // Without its rules this does not fail, it ends the process.
   'Intl.Segmenter splits text of any language'() {
     const split = (granularity, value) =>

@@ -48,8 +48,13 @@ module.exports = {
     assert.equal(require('../lib/value.mjs').default, 42);
   },
 
-  async 'TypeScript runs without a compiler'() {
-    assert.equal((await import('../lib/value.ts')).default, 42);
+  // The part of Node.js that runs it is left out. Then an error has to say so.
+  async 'TypeScript has to be compiled on the computer'() {
+    if (!['android', 'ios'].includes(process.platform)) return 'only on a phone';
+    assert.equal(process.features.typescript, false);
+    await assert.rejects(import('../lib/value.ts'), { code: 'ERR_UNKNOWN_FILE_EXTENSION' });
+    assert.throws(() => require('node:module').stripTypeScriptTypes('let a: number'),
+                  { code: 'ERR_NO_TYPESCRIPT' });
   },
 
   async 'A package in node_modules, with require and with import'() {
